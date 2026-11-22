@@ -7,6 +7,7 @@ import mongoose from "mongoose";
 import { Review } from "../review/review.model";
 import httpStatus from 'http-status';
 import { sentNotificationForPackageApproved, sentNotificationForPackageDeclined } from "../../../socketIo";
+
 const createPackage = async (payload: IPackage) => {
   return await Package.create(payload);
 };

@@ -318,13 +318,21 @@ const otpVerifyAndCreateUser = async ({
       }
     });
 
+    const isProfessional = ['photographer', 'videographer', 'both'].includes(
+      user[0].role,
+    );
+
+    const notificationText = isProfessional
+      ? 'A new professional has registered and is awaiting admin approval.'
+      : `A new ${user[0].role} has successfully registered.`;
+
     const notificationData = {
       userId: user[0]._id,
       receiverId: getAdminId(),
       userMsg: {
-        fullName: user[0].name || '',
+        fullName: user[0].name || user[0].companyName || '',
         image: user[0].profileImage || '', // Placeholder image URL (adjust this)
-        text: 'New user added in your app',
+        text: notificationText,
       },
       type: 'added',
     } as any;
@@ -2257,6 +2265,14 @@ const getOverviewOfSpecificProfessional = async (serviceProviderId: string) => {
     (totalOverallEarningsAgg[0]?.totalEarnings || 0) +
     (workshopEarningsAgg[0]?.totalEarnings || 0);
 
+console.log("total professional => ",     {
+    user: userInfo?.name || '',
+    totalPendingGearOrders,
+    totalUpcomingEvents,
+    totalOverallEarnings,
+    totalReviewsReceived,
+  })
+
   return {
     user: userInfo?.name || '',
     totalPendingGearOrders,
@@ -2802,6 +2818,8 @@ const getAdminDashboardStats = async (adminId: string) => {
     { $match: { frafolEarning: { $gt: 0 } } },
     { $group: { _id: '$paymentType', total: { $sum: '$frafolEarning' } } },
   ]);
+
+
   const earningOf = (type: string) =>
     earningsByType.find((e) => e._id === type)?.total || 0;
 
@@ -2811,6 +2829,7 @@ const getAdminDashboardStats = async (adminId: string) => {
     workshop: earningOf('workshop'),
     frafolChoice: earningOf('subscription'),
   };
+
   const totalCommission = Object.values(earningsBreakdown).reduce((a, b) => a + b, 0);
 
   // ✅ Quick actions

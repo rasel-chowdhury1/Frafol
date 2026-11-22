@@ -1,4 +1,4 @@
-﻿import { Server as SocketIOServer, Socket } from 'socket.io';
+import { Server as SocketIOServer, Socket } from 'socket.io';
 import { Server as HttpServer } from 'http';
 import express, { Application } from 'express';
 import httpStatus from 'http-status';

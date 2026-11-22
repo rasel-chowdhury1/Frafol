@@ -210,19 +210,19 @@ const round2 = (n: number) => Number(n.toFixed(2));
 /**
  * Money split for ONE gear order (one marketplace item):
  *  - amount     = what the customer paid for it: mainPrice + shipping
- *  - commission = platform's cut: mainPrice − (price + VAT)
- *  - netAmount  = seller payout: price + VAT + shipping (the seller ships the item)
+ *  - commission = platform's cut: mainPrice − (price + totalVatAmount)
+ *  - netAmount  = seller payout: price + totalVatAmount + shipping (the seller ships the item)
  * Same formula as the payment-level totals in createGearOrders.
  */
 export const calculateGearOrderPayout = (item: {
   mainPrice?: number;
   price?: number;
-  vatAmount?: number;
+  totalVatAmount?: number;
   shippingCompany?: { price?: number } | null;
 }) => {
   const mainPrice = item?.mainPrice || 0;
   const shipping = item?.shippingCompany?.price || 0;
-  const commission = mainPrice - ((item?.price || 0) + (item?.vatAmount || 0));
+  const commission = mainPrice - ((item?.price || 0) + (item?.totalVatAmount || 0));
   const amount = mainPrice + shipping;
   return {
     amount: round2(amount),

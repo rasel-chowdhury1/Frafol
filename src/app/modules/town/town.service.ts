@@ -2,6 +2,7 @@ import httpStatus from "http-status";
 import { Town } from "./town.model";
 import { ITown } from "./town.interface";
 import AppError from "../../error/AppError";
+import QueryBuilder from "../../builder/QueryBuilder";
 
 const createTown = async (payload: ITown) => {
   const isExist = await Town.findOne({ name: payload.name });
@@ -13,8 +14,26 @@ const createTown = async (payload: ITown) => {
   return await Town.create(payload);
 };
 
-const getAllTowns = async () => {
-  return await Town.find().sort({ name: 1 });
+const getAllTowns = async (query: Record<string, unknown> = {}) => {
+  const queryObj = { ...query };
+  if (!queryObj.sort) {
+    queryObj.sort = 'name';
+  }
+
+  const townQuery = new QueryBuilder(Town.find(), queryObj)
+    .search(['name'])
+    .filter()
+    .sort()
+    .paginate()
+    .fields();
+
+  const data = await townQuery.modelQuery;
+  const meta = await townQuery.countTotal();
+
+  return {
+    meta,
+    data,
+  };
 };
 
 const getTownById = async (id: string) => {

@@ -125,7 +125,7 @@ const createGearOrders = async (payload: ICreateGearOrderPayload) => {
   const totalShippingCharge = gearItems.reduce((acc,item) => acc + (item.shippingCompany.price || 0), 0);
   const totalAmount = gearItems.reduce((acc, item) => acc + (item.mainPrice || 0), 0);
   const totalPrice = gearItems.reduce((acc, item) => acc + (item.price || 0), 0);
-  const totalVatAmount = gearItems.reduce((acc,item) => acc + (item.vatAmount || 0), 0)
+  const totalVatAmount = gearItems.reduce((acc,item) => acc + (item.totalVatAmount || 0), 0)
   
   const commission = totalAmount - (totalPrice + totalVatAmount); 
   const netAmount = (totalAmount - commission) + totalShippingCharge;
@@ -219,7 +219,7 @@ const completePaymentGearOrderById = async (gearOrderId: string) => {
     // Use the stored entry for this exact order when it exists (new payments);
     // old payments have no gearOrderId and left out shipping, so calculate from the item.
     Promise.all([
-      GearMarketplace.findById(order.gearMarketplaceId).select('name mainPrice price vatAmount shippingCompany'),
+      GearMarketplace.findById(order.gearMarketplaceId).select('name mainPrice price vatAmount totalVatAmount shippingCompany'),
       Payment.findOne({ paymentType: 'gear', gearOrderIds: order._id }).select('serviceProviders'),
     ])
       .then(([gearItem, payment]) => {

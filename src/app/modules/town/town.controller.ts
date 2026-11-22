@@ -15,15 +15,17 @@ const createTown = catchAsync(async (req: Request, res: Response) => {
   });
 });
 
-const getAllTowns = catchAsync(async (_req: Request, res: Response) => {
-  const result = await townService.getAllTowns();
+const getAllTowns = catchAsync(async (req: Request, res: Response) => {
+  
+  const result = await townService.getAllTowns(req.query);
 
   sendResponse(res, {
     statusCode: httpStatus.OK,
     success: true,
     message: "Towns retrieved successfully",
-    data: result,
+    data: result
   });
+  7
 });
 
 const getTownById = catchAsync(async (req: Request, res: Response) => {

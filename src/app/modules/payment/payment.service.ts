@@ -254,7 +254,8 @@ const confirmPayment = async (sessionId: string) => {
                 name: gear.name || 'Gear Item',
                 orderId: o.orderId,
                 basePrice: gear.price || 0,
-                vatAmount: gear.vatAmount || 0,
+                // gear.vatAmount is the VAT % — the money amount is totalVatAmount
+                vatAmount: gear.totalVatAmount || 0,
                 totalPrice: gear.mainPrice || 0,
                 shippingCost: gear.shippingCompany?.price || 0,
                 condition: gear.condition || '',
