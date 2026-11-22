@@ -5,6 +5,7 @@ import { EmailUnsubscribeService } from "../modules/emailUnsubscribe/emailUnsubs
 import { generateFrafolChoiceInvoicePdf } from "./invoicePdfGenerator";
 import moment from "moment-timezone";
 import config from "../config";
+import { formatWorkshopTime } from "./workshopTime";
 
 interface BookingNotificationEmailParams {
   sentTo: string;       // user email
@@ -1521,7 +1522,8 @@ const sendOrderAcceptedEmail = async ({
   const orderLabel =
     orderType === 'direct'
       ? packageName ? `"${packageName}"` : 'Váš balík.'
-      : `${packageName} – ${title || serviceType || 'Rezervácia'}`;
+      : packageName || title || serviceType || 'Rezervácia';
+
 
   // direct (package) order → "accepted" tab, custom order → "orderOffer" tab
   const dynamicLink =
@@ -1540,7 +1542,7 @@ const sendOrderAcceptedEmail = async ({
           style="max-width: 150px; height: auto; display: block; margin: 0 auto 12px;"
         />
         <h1 style="color: #ffffff; margin: 0; font-size: 22px;">
-          Objednávka bola prijatá
+          Máte novú cenovú ponuku
         </h1>
       </div>
 
@@ -1549,7 +1551,7 @@ const sendOrderAcceptedEmail = async ({
         <p>Dobrý deň, <strong>${clientName}</strong>,</p>
 
         <p>
-          tvorca <strong>${serviceProviderName}</strong> prijal vašu objednávku služby <strong>${orderLabel}</strong>.
+          tvorca <strong>${serviceProviderName}</strong> pre vás pripravil cenovú ponuku na <strong>${orderLabel}</strong>.
         </p>
 
         <div style="
@@ -1561,7 +1563,7 @@ const sendOrderAcceptedEmail = async ({
           font-size: 14px;
           color: #555;
         ">
-          <strong>Ďalší krok: </strong> Dokončite platbu a potvrďte tak objednávku.
+          <strong>Ďalší krok: </strong> Pozrite si ponuku. Zaplatením kartou online ju prijmete a potvrdíte rezerváciu. Na zaplatenie máte 3 dni od doručenia tejto ponuky, potom sa žiadosť automaticky zruší.
         </div>
 
         <div style="text-align: center; margin: 28px 0;">
@@ -1575,7 +1577,7 @@ const sendOrderAcceptedEmail = async ({
             font-size: 14px;
             font-weight: bold;
           ">
-            Dokončiť platbu
+            Pozrieť ponuku
           </a>
         </div>
 
@@ -1588,7 +1590,7 @@ const sendOrderAcceptedEmail = async ({
     </div>
   `;
 
-  await sendEmail(sentTo, `Vaša objednávka bola prijatá – dokončite platbu`, emailBody);
+  await sendEmail(sentTo, `Váš balík je pripravený na zaplatenie`, emailBody);
 };
 
 const sendPaymentSuccessEmail = async ({
@@ -2323,7 +2325,7 @@ const sendDeliveryRequestEmail = async ({
       ? packageName
         ? `"${packageName}"`
         : 'Vaša objednávka'
-      : `${packageName} – ${serviceType || 'booking'}`;
+      : packageName || serviceType || 'booking';
 
   const emailBody = `
     <div style="
@@ -2438,7 +2440,7 @@ const sendDeliveryRequestEmail = async ({
           font-size: 14px;
           color: #555555;
         ">
-          Po prezretí objednávky potvrďte jej prevzatie alebo ju zamietnite vo svojom profile.
+          Na prezretie fotiek alebo videí a potvrdenie ich prevzatia máte 7 dní. Ak dovtedy prevzatie nepotvrdíte ani dodanie nezamietnete, potvrdí sa automaticky.
         </div>
 
 
@@ -2489,14 +2491,16 @@ const sendExtensionRequestEmail = async ({
   senderName,
   serviceType,
   reason,
+  packageName
 }: {
   sentTo: string;
   receiverName: string;
   senderName: string;
   serviceType?: string;
   reason?: string;
+  packageName?: string;
 }): Promise<void> => {
-  const serviceTypeLabel = getServiceTypeLabel(serviceType) || 'order';
+  const serviceTypeLabel = packageName || getServiceTypeLabel(serviceType) || 'order';
   const emailBody = `
     <div style="font-family: Arial, sans-serif; max-width: 600px; margin: 0 auto; border: 1px solid #e0e0e0; border-radius: 8px; overflow: hidden; background-color: #ffffff;">
 
@@ -2612,7 +2616,7 @@ const sendExtensionAcceptedEmail = async ({
         </div>
 
         <div style="text-align: center; margin: 28px 0;">
-          <a href="${clientUrl}/dashboard/professional/event-orders" style="
+          <a href="${clientUrl}/dashboard/professional/event-orders?tab=inProgress" style="
             display: inline-block;
             padding: 12px 22px;
             background-color: ${primaryColor};
@@ -3021,12 +3025,12 @@ const sendGearOrderPayoutCompletedEmail = async ({
     <div style="font-family: Arial, sans-serif; max-width: 600px; margin: 0 auto; border: 1px solid #e0e0e0; border-radius: 8px; overflow: hidden; background-color: #ffffff;">
       <div style="background-color: ${primaryColor}; text-align: center; padding: 24px;">
         <img src="${logoUrl}" alt="Frafol Logo" style="max-width: 150px; height: auto; display: block; margin: 0 auto 12px;" />
-        <h1 style="color: #ffffff; margin: 0; font-size: 22px;">Platba bola spracovaná ✅</h1>
+        <h1 style="color: #ffffff; margin: 0; font-size: 22px;">Platba bola odoslaná ✅</h1>
       </div>
       <div style="padding: 24px; color: #333333;">
         <p>Dobrý deň,  <strong>${receiverName}</strong>,</p>
         <p>
-          Vaša platba za objednávku z bazára${itemName ? ` <strong>„${itemName}“</strong>` : ''} (číslo objednávky: <strong>${orderId}</strong>) bola spracovaná a označená ako dokončená.
+          Vaša platba za objednávku z bazára${itemName ? ` <strong>„${itemName}“</strong>` : ''} (číslo objednávky: <strong>${orderId}</strong>) bola úspešne odoslaná.
         </p>
 
         <div style="background-color: #f0fdf4; border-left: 4px solid #22c55e; padding: 14px 18px; border-radius: 4px; margin: 20px 0; font-size: 14px; color: #555;">
@@ -3046,7 +3050,7 @@ const sendGearOrderPayoutCompletedEmail = async ({
     </div>
   `;
 
-  await sendEmail(sentTo, `Platba spracovaná – objednávka ${orderId}`, emailBody);
+  await sendEmail(sentTo, `Platba odoslaná – objednávka ${orderId}`, emailBody);
 };
 
 const sendEventOrderPayoutCompletedEmail = async ({
@@ -3396,7 +3400,7 @@ const sendGearDeliveryRequestEmail = async ({
         </p>
 
         <div style="background-color: #fdf0ec; border-left: 4px solid ${primaryColor}; padding: 14px 18px; border-radius: 4px; margin: 20px 0; font-size: 14px; color: #555;">
-          <strong>Vyžaduje sa Vaše potvrdenie:</strong> Skontrolujte objednávku a potvrďte alebo odmietnite jej prevzatie vo svojom účte.
+          <strong>Skontrolujte doručený tovar:</strong> Na potvrdenie prevzatia vo svojom účte máte 7 dní. Ak prevzatie nepotvrdíte, po uplynutí tejto lehoty sa potvrdí automaticky.
         </div>
 
         <div style="text-align: center; margin: 28px 0;">
@@ -3592,6 +3596,9 @@ const sendGearOrderSoldEmail = async ({
         <p>
           Máme dobrú správu! <strong>${clientName}</strong> si práve kúpil ${items.length > 1 ? 'nasledujúce príslušenstvo' : 'vaše príslušenstvo'} z vášho bazára.
         </p>
+
+        <p>Tovar pošlite kupujúcemu najneskôr do 7 kalendárnych dní. </p>
+
         <table style="width:100%;border-collapse:collapse;font-size:14px;margin:20px 0;">
           <thead>
             <tr style="background-color:#f5f5f5;">
@@ -4055,7 +4062,7 @@ const sendEventOrderInvoiceEmail = async (params: EventOrderInvoiceParams): Prom
   const headerTitle = isCompleted ? 'Objednávka bola úspešne dokončená ✅' : 'Potvrdenie platby a faktúra';
   const introText = isCompleted
     ? 'Vaša objednávka bola úspešne dokončená. Nižšie nájdete faktúru k objednávke.'
-    : 'Vaša platba bola úspešne spracovaná. Faktúru nájdete nižšie.';
+    : 'Vaša platba bola úspešne spracovaná. Faktúru si môžete stiahnuť po otvorení objednávky kliknutím na tlačidlo nižšie.';
   const emailSubject = isCompleted
     ? `Objednávka dokončená – faktúra ${orderId} | Frafol`
     : `Faktúra – Objednávka ${orderId} | Frafol`;
@@ -4171,7 +4178,7 @@ const sendEventOrderInvoiceEmail = async (params: EventOrderInvoiceParams): Prom
           ${vatAmount > 0 ? `<tr><td style="padding:7px 0;border-bottom:1px solid #f0f0f0;color:#555;">DPH</td><td style="padding:7px 0;border-bottom:1px solid #f0f0f0;text-align:right;">${vatAmount.toFixed(2)} EUR</td></tr>` : ''}
           ${couponDiscount > 0 ? `<tr><td style="padding:7px 0;border-bottom:1px solid #f0f0f0;color:#2e7d32;">Zľava z kupónu${couponCode ? ' (' + couponCode + ')' : ''}</td><td style="padding:7px 0;border-bottom:1px solid #f0f0f0;text-align:right;color:#2e7d32;">-${couponDiscount.toFixed(2)} EUR</td></tr>` : ''}
           <tr>
-            <td style="padding:10px 0;font-weight:bold;font-size:16px;color:${primaryColor};">Celková zaplatená suma</td>
+            <td style="padding:10px 0;font-weight:bold;font-size:16px;color:${primaryColor};">Celková cena vrátane servisného poplatku</td>
             <td style="padding:10px 0;font-weight:bold;font-size:16px;text-align:right;color:${primaryColor};">${totalPrice.toFixed(2)} EUR</td>
           </tr>
         </table>
@@ -4251,8 +4258,8 @@ const sendWorkshopInvoiceEmail = async (params: WorkshopInvoiceParams): Promise<
   const isCompleted = invoiceType === 'completed';
   const headerTitle = isCompleted ? 'Kurz bol úspešne dokončený ✅' : 'Faktúra za prihlásenie na kurz';
   const introText = isCompleted
-    ? `Váš kurz <strong>„${workshopTitle}“</strong> bol úspešne ukončený. Ďakujeme za vašu účasť! Nižšie nájdete vašu záverečnú faktúru k objednávke.`
-    : 'Vaše prihlásenie na kurz bolo potvrdené. Faktúru nájdete v prílohe tohto e-mailu.';
+    ? `Váš kurz <strong>„${workshopTitle}“</strong> bol úspešne ukončený. Ďakujeme za vašu účasť! Záverečnú faktúru si môžete stiahnuť po otvorení objednávky kliknutím na tlačidlo nižšie.`
+    : 'Vaša platba bola úspešne spracovaná. Faktúru si môžete stiahnuť po otvorení objednávky kliknutím na tlačidlo nižšie.';
   const emailSubject = isCompleted
     ? `Kurz dokončený – záverečná faktúra – ${workshopTitle} | Frafol`
     : `Faktúra za kurz – ${workshopTitle} | Frafol`;
@@ -4322,7 +4329,7 @@ const sendWorkshopInvoiceEmail = async (params: WorkshopInvoiceParams): Promise<
             ${instructorName ? `<tr><td style="padding:5px 0;color:#777;">Lektor</td><td style="padding:5px 0;text-align:right;">${instructorName}</td></tr>` : ''}
             <tr>
               <td style="padding:5px 0;color:#777;">Dátum a čas</td>
-              <td style="padding:5px 0;text-align:right;">${workshopDate} o ${workshopTime}</td>
+              <td style="padding:5px 0;text-align:right;">${[workshopDate, formatWorkshopTime(workshopTime)].filter(Boolean).join(' o ')}</td>
             </tr>
             <tr>
               <td style="padding:5px 0;color:#777;">Formát</td>
@@ -4350,7 +4357,7 @@ const sendWorkshopInvoiceEmail = async (params: WorkshopInvoiceParams): Promise<
               : ''
             }
           <tr>
-            <td style="padding:10px 0;font-weight:bold;font-size:16px;color:${primaryColor};">Celková zaplatená suma</td>
+            <td style="padding:10px 0;font-weight:bold;font-size:16px;color:${primaryColor};">Celková cena vrátane servisného poplatku</td>
             <td style="padding:10px 0;font-weight:bold;font-size:16px;text-align:right;color:${primaryColor};">${totalPrice.toFixed(2)} EUR</td>
           </tr>
         </table>
@@ -4465,7 +4472,7 @@ const sendWorkshopProfessionalFinalInvoiceEmail = async (
         <p>Dobrý deň, <strong>${professionalName}</strong>,</p>
 
         <p>
-          váš kurz <strong>„${workshopTitle}“</strong> bol úspešne ukončený. Ďakujeme za skvelú organizáciu a realizáciu kurzu! Nižšie nájdete záverečnú faktúru a vyúčtovanie odmeny.
+          váš kurz <strong>„${workshopTitle}“</strong> bol úspešne ukončený. Ďakujeme za skvelú organizáciu a realizáciu kurzu! Záverečnú faktúru a vyúčtovanie platby si môžete stiahnuť po otvorení objednávky kliknutím na tlačidlo nižšie.
         </p>
 
         <!-- 💰 15-day payout notice box -->
@@ -4474,14 +4481,15 @@ const sendWorkshopProfessionalFinalInvoiceEmail = async (
             Informácia o vyplatení peňazí
           </p>
           <p style="margin: 0; font-size: 14px; color: #15803d; line-height: 1.5;">
-            Peniaze vám budú odoslané na bankový účet uvedený vo vašom profile <strong>do 15 kalendárnych dní</strong>.
+            Peniaze Vám budú odoslané na bankový účet <strong>do 15 kalendárnych dní</strong>.
           </p>
+
           <div style="margin-top: 12px; padding-top: 10px; border-top: 1px dashed #bbf7d0; font-size: 15px; font-weight: bold; color: #166534;">
             Suma na vyplatenie: ${totalEarnings.toFixed(2)} ${currency}
           </div>
         </div>
 
-        <p style="font-weight:bold;font-size:14px;margin-bottom:8px;">Podrobnosti o workshope</p>
+        <p style="font-weight:bold;font-size:14px;margin-bottom:8px;">Podrobnosti o kurze</p>
         <div style="background-color:#fdf0ec;border:1px solid ${primaryColor};border-radius:6px;padding:16px;margin-bottom:20px;">
           <table style="width:100%;border-collapse:collapse;font-size:13px;">
             <tr>
@@ -4490,7 +4498,7 @@ const sendWorkshopProfessionalFinalInvoiceEmail = async (
             </tr>
             <tr>
               <td style="padding:5px 0;color:#777;">Dátum a čas</td>
-              <td style="padding:5px 0;text-align:right;">${workshopDate} o ${workshopTime}</td>
+              <td style="padding:5px 0;text-align:right;">${[workshopDate, formatWorkshopTime(workshopTime)].filter(Boolean).join(' o ')}</td>
             </tr>
             <tr>
               <td style="padding:5px 0;color:#777;">Formát</td>
@@ -4521,7 +4529,7 @@ const sendWorkshopProfessionalFinalInvoiceEmail = async (
             <tr style="border-bottom:2px solid #e0e0e0;text-align:left;color:#777;">
               <th style="padding:6px 4px;">Meno účastníka</th>
               <th style="padding:6px 4px;">ID objednávky</th>
-              <th style="padding:6px 4px;text-align:right;">Odmena</th>
+              <th style="padding:6px 4px;text-align:right;">Platba</th>
             </tr>
           </thead>
           <tbody>
@@ -4537,7 +4545,8 @@ const sendWorkshopProfessionalFinalInvoiceEmail = async (
             <td style="padding:7px 0;border-bottom:1px solid #f0f0f0;color:#555;">Celkový počet účastníkov</td>
             <td style="padding:7px 0;border-bottom:1px solid #f0f0f0;text-align:right;">${totalParticipants}</td>
           </tr>
-          ${totalRevenue !== undefined ? `<tr><td style="padding:7px 0;border-bottom:1px solid #f0f0f0;color:#555;">Celková vybraná suma</td><td style="padding:7px 0;border-bottom:1px solid #f0f0f0;text-align:right;">${totalRevenue.toFixed(2)} ${currency}</td></tr>` : ''}
+          ${totalRevenue !== undefined ? `<tr><td style="padding:7px 0;border-bottom:1px solid #f0f0f0;color:#555;">Celková suma
+</td><td style="padding:7px 0;border-bottom:1px solid #f0f0f0;text-align:right;">${totalRevenue.toFixed(2)} ${currency}</td></tr>` : ''}
           <tr>
             <td style="padding:10px 0;font-weight:bold;font-size:16px;color:${primaryColor};">Celková suma na vyplatenie</td>
             <td style="padding:10px 0;font-weight:bold;font-size:16px;text-align:right;color:${primaryColor};">${totalEarnings.toFixed(2)} ${currency}</td>
@@ -4560,7 +4569,7 @@ const sendWorkshopProfessionalFinalInvoiceEmail = async (
               font-weight:bold;
             "
           >
-            Zobraziť kurz a vyúčtovanie
+            Zobraziť kurz
           </a>
         </div>
 
@@ -4647,7 +4656,7 @@ const sendGearOrderInvoiceEmail = async (params: GearOrderInvoiceParams): Promis
 
       <div style="padding:28px;color:#333;">
         <p>Dobrý deň,  <strong>${customerName}</strong>,</p>
-        <p>Vaša objednávka z bazáru bola potvrdená. Faktúru nájdete v prílohe tohto e-mailu.</p>
+        <p>Vaša platba bola úspešne spracovaná. Faktúru si môžete stiahnuť po otvorení objednávky kliknutím na tlačidlo nižšie.</p>
 
         <table style="width:100%;border-collapse:collapse;margin:20px 0;font-size:13px;">
           <tr>
@@ -4705,7 +4714,7 @@ const sendGearOrderInvoiceEmail = async (params: GearOrderInvoiceParams): Promis
           </tr>
           ${totalShipping > 0 ? `<tr><td style="padding:7px 0;border-bottom:1px solid #f0f0f0;color:#555;">Doprava spolu</td><td style="padding:7px 0;border-bottom:1px solid #f0f0f0;text-align:right;">${totalShipping.toFixed(2)} EUR</td></tr>` : ''}
           <tr>
-            <td style="padding:10px 0;font-weight:bold;font-size:16px;color:${primaryColor};">Celková zaplatená suma</td>
+            <td style="padding:10px 0;font-weight:bold;font-size:16px;color:${primaryColor};">Celková cena vrátane servisného poplatku</td>
             <td style="padding:10px 0;font-weight:bold;font-size:16px;text-align:right;color:${primaryColor};">${totalAmount.toFixed(2)} EUR</td>
           </tr>
         </table>

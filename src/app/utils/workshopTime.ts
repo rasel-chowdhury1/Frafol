@@ -67,6 +67,23 @@ export const isWorkshopFinished = (
   now: Date = new Date(),
 ): boolean => now.getTime() >= getWorkshopEnd(date, timeStr).getTime();
 
+/**
+ * Human-readable workshop time (Slovak time) for emails.
+ * `time` is usually "14:00" or "10:00 - 13:00", but some workshops store a full ISO timestamp
+ * (e.g. "2026-11-19T02:00:00.000Z") — that is converted to "HH:mm" in Europe/Bratislava.
+ */
+export const formatWorkshopTime = (time?: string | Date | null): string => {
+  if (!time) return '';
+  if (time instanceof Date) return moment.tz(time, WORKSHOP_TIMEZONE).format('HH:mm');
+
+  const value = time.trim();
+  if (/^\d{4}-\d{2}-\d{2}T/.test(value)) {
+    const m = moment.tz(value, moment.ISO_8601, WORKSHOP_TIMEZONE);
+    return m.isValid() ? m.format('HH:mm') : '';
+  }
+  return value;
+};
+
 /** DD/MM/YYYY of the workshop day in Slovak time (same look as toLocaleDateString('en-GB')). */
 export const formatWorkshopDate = (date: Date | string): string =>
   moment.tz(date, WORKSHOP_TIMEZONE).format('DD/MM/YYYY');

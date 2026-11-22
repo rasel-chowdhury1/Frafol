@@ -205,6 +205,32 @@ export const createStripePaymentSession = async (payload: {
 
 
 
+const round2 = (n: number) => Number(n.toFixed(2));
+
+/**
+ * Money split for ONE gear order (one marketplace item):
+ *  - amount     = what the customer paid for it: mainPrice + shipping
+ *  - commission = platform's cut: mainPrice − (price + VAT)
+ *  - netAmount  = seller payout: price + VAT + shipping (the seller ships the item)
+ * Same formula as the payment-level totals in createGearOrders.
+ */
+export const calculateGearOrderPayout = (item: {
+  mainPrice?: number;
+  price?: number;
+  vatAmount?: number;
+  shippingCompany?: { price?: number } | null;
+}) => {
+  const mainPrice = item?.mainPrice || 0;
+  const shipping = item?.shippingCompany?.price || 0;
+  const commission = mainPrice - ((item?.price || 0) + (item?.vatAmount || 0));
+  const amount = mainPrice + shipping;
+  return {
+    amount: round2(amount),
+    commission: round2(commission),
+    netAmount: round2(amount - commission),
+  };
+};
+
 export const createGearStripePaymentSession = async (payload: {
   userId: any;
   gearOrderIds: any[];
@@ -241,15 +267,10 @@ export const createGearStripePaymentSession = async (payload: {
     const item = gearItems.find((g) => g._id.toString() === order.gearMarketplaceId.toString());
     if (!item) throw new AppError(400, "GearMarketplace item not found for order");
 
-    const itemAmount = item.mainPrice || 0;
-    const itemCommission = itemAmount - ((item.price || 0) + (item.vatAmount || 0));
-    const itemNetAmount = itemAmount - itemCommission;
-
     return {
       serviceProviderId: order.sellerId,
-      amount: itemAmount,
-      commission: itemCommission,
-      netAmount: itemNetAmount,
+      gearOrderId: order._id,
+      ...calculateGearOrderPayout(item),
     };
   });
   

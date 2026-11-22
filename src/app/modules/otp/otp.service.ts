@@ -123,7 +123,7 @@ const resendOtpEmail = async ({ token,purpose }: { token: string, purpose: strin
   process.nextTick(async () => {
     await otpSendEmail({
       sentTo: email,
-      subject: 'Znova odošlite jednorazové heslo (OTP) na overenie e-mailu.',
+      subject: 'Nový overovací kód Frafol',
       name: '',
       otp,
       expiredAt: expiredAt,

@@ -1,7 +1,7 @@
 import { formatWorkshopDate } from '../../utils/workshopTime';
 import AppError from '../../error/AppError';
 import { Payment } from './payment.model';
-import { createStripePaymentSession, stripe } from './payment.utils';
+import { createStripePaymentSession, stripe, calculateGearOrderPayout } from './payment.utils';
 import { GetPaymentsQuery, IPayment } from './payment.interface';
 import { sentNotificationForPaymentSuccess, sentNotificationForGearOrderSold, sentNotificationForWorkshopNewParticipant } from '../../../socketIo';
 import mongoose, { Types } from 'mongoose';
@@ -795,9 +795,12 @@ const getPayments = async (query: any) => {
 
     if (p.paymentType === 'gear') {
       for (const g of (p.gearOrderIds || []) as any[]) {
-        const sp = p.serviceProviders?.find(
-          (s: any) => s.serviceProviderId?._id?.toString() === g.sellerId?._id?.toString(),
-        );
+        // New payments: the entry stored for exactly this gear order.
+        // Old payments (no gearOrderId, netAmount without shipping): calculate from the item.
+        const sp =
+          p.serviceProviders?.find(
+            (s: any) => s.gearOrderId && s.gearOrderId.toString() === g._id?.toString(),
+          ) ?? calculateGearOrderPayout(g.gearMarketplaceId || {});
         orders.push({
           paymentId: p._id,
           transactionId: p.transactionId,

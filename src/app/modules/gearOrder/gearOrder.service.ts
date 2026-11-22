@@ -4,7 +4,7 @@ import { ICreateGearOrderPayload, IGearOrder } from './gearOrder.interface';
 import { GearOrder } from './gearOrder.model';
 import moment from "moment";
 import httpStatus from 'http-status';
-import { createGearStripePaymentSession } from '../payment/payment.utils';
+import { createGearStripePaymentSession, calculateGearOrderPayout } from '../payment/payment.utils';
 import QueryBuilder from '../../builder/QueryBuilder';
 import mongoose from 'mongoose';
 import { Payment } from '../payment/payment.model';
@@ -174,21 +174,38 @@ const completePaymentGearOrderById = async (gearOrderId: string) => {
     await order.save({ session });
 
     // 3️⃣ Update Payment document for the seller
-    const paymentUpdateResult = await Payment.updateOne(
+    const paidUpdate = {
+      $set: {
+        "serviceProviders.$.serviceProviderPaid": true,
+        "serviceProviders.$.serviceProviderPaidAt": new Date(),
+      },
+    };
+
+    // New payments: mark exactly this order's entry
+    let paymentUpdateResult = await Payment.updateOne(
       {
         paymentType: "gear",
         gearOrderIds: order._id,
-        "serviceProviders.serviceProviderId": order.sellerId,
-        "serviceProviders.serviceProviderPaid": false,
+        serviceProviders: { $elemMatch: { gearOrderId: order._id } },
       },
-      {
-        $set: {
-          "serviceProviders.$.serviceProviderPaid": true,
-          "serviceProviders.$.serviceProviderPaidAt": new Date(),
-        },
-      },
+      paidUpdate,
       { session }
     );
+
+    // Old payments (entries have no gearOrderId): first unpaid entry of this seller
+    if (paymentUpdateResult.matchedCount === 0) {
+      paymentUpdateResult = await Payment.updateOne(
+        {
+          paymentType: "gear",
+          gearOrderIds: order._id,
+          serviceProviders: {
+            $elemMatch: { serviceProviderId: order.sellerId, serviceProviderPaid: false },
+          },
+        },
+        paidUpdate,
+        { session }
+      );
+    }
 
     if (paymentUpdateResult.matchedCount === 0) {
       throw new AppError(404, "Payment record for this gear order and service provider not found");
@@ -198,19 +215,23 @@ const completePaymentGearOrderById = async (gearOrderId: string) => {
     session.endSession();
 
     // 🔔 Notify the seller that their payment/payout has been processed
+    // Seller payout for THIS order = price + VAT + shipping.
+    // Use the stored entry for this exact order when it exists (new payments);
+    // old payments have no gearOrderId and left out shipping, so calculate from the item.
     Promise.all([
-      GearMarketplace.findById(order.gearMarketplaceId).select('name'),
-      Payment.findOne({ paymentType: 'gear', gearOrderIds: order._id, 'serviceProviders.serviceProviderId': order.sellerId }),
+      GearMarketplace.findById(order.gearMarketplaceId).select('name mainPrice price vatAmount shippingCompany'),
+      Payment.findOne({ paymentType: 'gear', gearOrderIds: order._id }).select('serviceProviders'),
     ])
       .then(([gearItem, payment]) => {
-        const breakdown = payment?.serviceProviders?.find(
-          (sp) => sp.serviceProviderId.toString() === order.sellerId.toString(),
+        const entry = payment?.serviceProviders?.find(
+          (sp) => sp.gearOrderId?.toString() === order._id.toString(),
         );
+        const netAmount = entry?.netAmount ?? calculateGearOrderPayout(gearItem || {}).netAmount;
         return sentNotificationForGearOrderPayoutCompleted({
           sellerId: order.sellerId,
           orderId: order.orderId,
           itemName: gearItem?.name,
-          netAmount: breakdown?.netAmount,
+          netAmount,
         });
       })
       .catch((err) => console.error('Gear payout completed notification failed:', err));

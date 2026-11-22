@@ -6,6 +6,8 @@ export type PaymentType = "event" | "gear" | "workshop" | "subscription";
 
 export interface IServiceProviderBreakdown {
   serviceProviderId: Types.ObjectId;
+  // Gear: which order this entry belongs to (one entry per gear order). Missing on old payments.
+  gearOrderId?: Types.ObjectId;
   amount: number;
   commission: number;
   netAmount: number;

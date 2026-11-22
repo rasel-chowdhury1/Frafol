@@ -931,7 +931,7 @@ export const sentNotificationForOrderCancelled = async ({
 
   if (!sender || !receiver) return;
 
-  let levelType = getServiceTypeLabel(serviceType?.trim());
+  let levelType = packageName || getServiceTypeLabel(serviceType?.trim());
 
   const text =
     orderType === 'direct'
@@ -1517,18 +1517,20 @@ export const sentNotificationForExtensionRequest = async ({
   receiverId,
   serviceType,
   reason,
+  packageName
 }: {
   requestedBy: mongoose.Types.ObjectId;
   receiverId: mongoose.Types.ObjectId;
   serviceType?: string;
   reason?: string;
+  packageName?: string;
 }) => {
   const sender = await User.findById(requestedBy).select('name profileImage');
   const receiver = await User.findById(receiverId).select('name email');
 
   if (!sender || !receiver) return;
 
-  const text = `${sender.name} požiadal(a) o predĺženie termínu odovzdania k objednávke ${getServiceTypeLabel(serviceType?.trim()) || 'Objednávka'}${reason ? `: „${reason}“` : '.'}`;
+  const text = `${sender.name} požiadal(a) o predĺženie termínu odovzdania k objednávke ${packageName ||getServiceTypeLabel(serviceType?.trim()) || 'Objednávka'}${reason ? `: „${reason}“` : '.'}`;
 
   const payload = {
     userId: requestedBy,
@@ -1548,6 +1550,7 @@ export const sentNotificationForExtensionRequest = async ({
       senderName: sender.name || '',
       serviceType,
       reason,
+      packageName
     }).catch((err) => console.error('Email failed:', err));
   }
 };
@@ -1652,7 +1655,7 @@ export const sentNotificationForGearMarketplaceApproved = async ({
   const receiver = await User.findById(receiverId).select('name email');
   if (!receiver) return;
 
-  const text = `Gratulujeme! Vaše príslušenstvo "${itemName}"  bolo schválené naším administratívnym tímom a je teraz dostupné na Frafol bazáre.`;
+  const text = `Vaše príslušenstvo "${itemName}"  bolo schválené a je teraz dostupné na Frafol bazáre.`;
 
   const payload = {
     userId: receiverId,
@@ -1720,7 +1723,8 @@ export const sentNotificationForGearOrderPayoutCompleted = async ({
 
   if (!seller) return;
 
-  const text = `Platba za objednávku z bazára${itemName ? ` „${itemName}“` : ''} (číslo objednávky: ${orderId}) bola spracovaná a označená ako dokončená.`;
+  const text = `Platba za objednávku z bazára${itemName ? ` „${itemName}“` : ''} (číslo objednávky: ${orderId}) bola odoslaná.
+`;
 
   const payload = {
     userId: sellerId,
@@ -1757,7 +1761,7 @@ export const sentNotificationForWorkshopPayoutCompleted = async ({
 
   if (!instructor) return;
 
-  const text = `Platba za kurz${workshopTitle ? ` „${workshopTitle}“` : ''} (číslo objednávky: ${orderId}) bola spracovaná a označená ako dokončená.`;
+  const text = `Platba za kurz${workshopTitle ? ` „${workshopTitle}“` : ''} (číslo objednávky: ${orderId}) bola odoslaná.`;
 
   const payload = {
     userId: instructorId,
@@ -1802,9 +1806,10 @@ export const sentNotificationForEventOrderPayoutCompleted = async ({
 
   const orderLabel = orderType === 'direct'
     ? packageName || serviceType || 'Objednávka'
-    : `${packageName} – ${serviceType || 'Rezervácia'}`;
+    : `${packageName} || 'Rezervácia'}`;
 
-  const text = `Platba za ${orderLabel} (číslo objednávky: ${orderId}) bola spracovaná a označená ako dokončená.`;
+  const text = `Platba za ${orderLabel} (číslo objednávky: ${orderId}) bola odoslaná.
+`;
 
   const payload = {
     userId: userId,
@@ -2256,7 +2261,7 @@ export const sentNotificationForWorkshopApproved = async ({
 
   if (!receiver) return;
 
-  const text = `Gratulujeme! Váš kurz „${workshopTitle}“ bol schválený a je teraz zverejnený na platforme FRAFOL.`;
+  const text = `Váš kurz „${workshopTitle}“ bol schválený a je teraz zverejnený na platforme FRAFOL.`;
 
   const payload = {
     userId: receiverId,
@@ -2368,7 +2373,7 @@ export const sentNotificationForPackageApproved = async ({
 
   if (!receiver) return;
 
-  const text = `Gratulujeme! Váš balík „${packageTitle}“ bol schválený a je teraz dostupný na platforme FRAFOL.`;
+  const text = `Váš balík „${packageTitle}“ bol schválený a je teraz dostupný na platforme FRAFOL.`;
 
   const payload = {
     userId: receiverId,

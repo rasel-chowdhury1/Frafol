@@ -651,6 +651,7 @@ const requestExtension = async (
     receiverId: order.userId,
     serviceType: order.serviceType,
     reason,
+    packageName: order.title
   }).catch((err) => console.error('Extension request notification failed:', err));
 
   return result;
@@ -1377,6 +1378,7 @@ const cancelOrder = async (orderId: string, userId: string) => {
     receiverId: order.cancelRequestedBy as mongoose.Types.ObjectId,
     title: order.title || "",
     serviceType: order.serviceType,
+    packageName: order.title  
   }).catch((err) => console.error('Cancel approved notification failed:', err));
 
   sentNotificationForRefundRequired({
@@ -1412,6 +1414,7 @@ const cancelEventOrderByAdmin = async (orderId: string, userId: string, reason: 
     receiverId: order.userId,
     title: order.title || "",
     serviceType: order.serviceType,
+    packageName: order.title
   }).catch((err) => console.error('Admin cancel notification (client) failed:', err));
 
   sentNotificationForOrderCancelled({
@@ -1420,6 +1423,7 @@ const cancelEventOrderByAdmin = async (orderId: string, userId: string, reason: 
     receiverId: order.serviceProviderId,
     title: order.title || "",
     serviceType: order.serviceType,
+    packageName: order.title
   }).catch((err) => console.error('Admin cancel notification (professional) failed:', err));
 
   return order;

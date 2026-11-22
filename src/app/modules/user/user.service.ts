@@ -121,7 +121,7 @@ const createUserToken = async (payload: TUserCreate) => {
     await otpServices.updateOtpByEmail(email, otpPurpose, otpUpdateData);
   } else if (!isExist) {
     await otpServices.createOtp({
-      name: 'Customer',
+      name: name || sureName || companyName || 'Customer',
       sentTo: email,
       receiverType: 'email',
       purpose: otpPurpose,

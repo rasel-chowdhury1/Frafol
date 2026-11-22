@@ -5,6 +5,8 @@ import { IPayment, IPaymentModel, IServiceProviderBreakdown } from "./payment.in
 const ServiceProviderBreakdownSchema = new Schema<IServiceProviderBreakdown>(
   {
     serviceProviderId: { type: Schema.Types.ObjectId, ref: "User", required: true },
+    // Gear: the order this entry belongs to (one entry per gear order). Missing on old payments.
+    gearOrderId: { type: Schema.Types.ObjectId, ref: "GearOrder" },
     amount: { type: Number, required: true },
     commission: { type: Number, required: true },
     netAmount: { type: Number, required: true },

@@ -530,7 +530,7 @@ const processWorkshopCompletion = async (
         }
 
         const participantItems = participants.map((p) => ({
-          name: p.name || 'Účastník',
+          name: p.name || p.companyName || 'Účastník',
           orderId: p.orderId,
           amount: p.instructorPayment?.amount || claimed.price || 0,
         }));

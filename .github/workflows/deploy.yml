@@ -48,10 +48,10 @@ jobs:
 
             npm install
 
-            if pm2 describe Frafol_Backend > /dev/null 2>&1; then
-                pm2 restart Frafol_Backend
+            if pm2 describe Frafol-Backend > /dev/null 2>&1; then
+                pm2 restart Frafol-Backend
             else
-                pm2 start npm --name "Frafol_Backend" -- run dev
+                pm2 start npm --name "Frafol-Backend" -- run dev
             fi
 
             pm2 save
