@@ -9,6 +9,9 @@ const AdminUser = {
   password: config.admin_password,
   phone: config.admin_phone,
   role: USER_ROLE.SUPER_ADMIN,
+  mainRole: USER_ROLE.SUPER_ADMIN,
+  switchRole: USER_ROLE.SUPER_ADMIN,
+  adminVerified: 'verified',
   isDeleted: false,
 };
 

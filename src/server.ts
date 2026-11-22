@@ -4,6 +4,7 @@ import app from './app';
 import colors from 'colors'; // Ensure correct import
 import config from './app/config';
 import createDefaultAdmin from './app/DB/createDefaultAdmin';
+import createDefaultTowns from './app/DB/createDefaultTowns';
 import { initSocketIO } from './socketIo';
 import { startAutoDeliverScheduler } from './app/scheduler/autoDeliverEventOrders';
 import { logger } from './app/utils/logger';
@@ -46,6 +47,9 @@ async function main() {
 
     //create a defult admin
     createDefaultAdmin();
+
+    //create default towns from Slovak_towns.csv
+    createDefaultTowns();
 
     // Start scheduled jobs
     startAutoDeliverScheduler();
