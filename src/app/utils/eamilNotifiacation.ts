@@ -1891,7 +1891,7 @@ const sendReviewRequestEmail = async ({
           font-size: 14px;
           color: #555;
         ">
-          Budeme radi, ak sa podelíte o svoju skúsenosť. Napíšte recenziu na <strong>${serviceProviderName}</strong> – pomôžete tak ďalším klientom aj našej komunite profesionálov.
+          Budeme radi, ak sa podelíte o svoju skúsenosť. Napíšte recenziu na <strong>${serviceProviderName}</strong> – pomôžete tak ďalším klientom aj našej komunite tvorcov.
         </div>
 
         <div style="text-align: center; margin: 28px 0;">
@@ -1925,7 +1925,7 @@ const sendReviewRequestEmail = async ({
     </div>
   `;
 
-  await sendEmail(sentTo, `Ako hodnotíte svoju skúsenosť so službou ${serviceProviderName}?`, emailBody);
+  await sendEmail(sentTo, `Ako hodnotíte svoju skúsenosťs fotením alebo natáčaním?`, emailBody);
 };
 
 const sendReviewSubmittedEmail = async ({
