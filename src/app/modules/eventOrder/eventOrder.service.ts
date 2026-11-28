@@ -10,6 +10,7 @@ import { User } from "../user/user.model";
 import { sendEventOrderInvoiceEmail } from "../../utils/eamilNotifiacation";
 import { sentNotificationForBookingRequest, sentNotificationForCancelRequest, sentNotificationForCancelRequestDeclined, sentNotificationForDeliveryAccepted, sentNotificationForDeliveryRequest, sentNotificationForEventOrderPayoutCompleted, sentNotificationForEventOrderRefundCompleted, sentNotificationForExtensionAccepted, sentNotificationForExtensionRejected, sentNotificationForExtensionRequest, sentNotificationForOrderAccepted, sentNotificationForOrderCancelled, sentNotificationForOrderDeclined, sentNotificationForRefundRequired, sentNotificationForReviewRequest } from "../../../socketIo";
 import config from "../../config";
+import { resolveCompanyBilling } from "../../utils/companyBilling";
 
 const createEventOrder = async (payload: IEventOrder) => {
     
@@ -310,7 +311,8 @@ const getMyEventOrders = async (
       throw new AppError(400, "Invalid role type — must be 'user' or 'professional'");
   }
 
-  if (!queryParams.sort) queryParams.sort = '-updatedAt';
+  // Newest order first (by creation time); _id breaks ties so pagination stays stable
+  if (!queryParams.sort) queryParams.sort = '-createdAt,-_id';
 
   // 🧠 Initialize QueryBuilder
   const queryBuilder = new QueryBuilder(
@@ -1044,7 +1046,7 @@ try {
       if (!order.paymentId) return;
 
       const [client, provider, payment] = await Promise.all([
-        User.findById(order.userId).select("name email address town zipCode country").lean(),
+        User.findById(order.userId).select("name email address town zipCode country role companyName ico dic ic_dph").lean(),
         User.findById(order.serviceProviderId).select("name email").lean(),
         Payment.findById(order.paymentId).lean(),
       ]);
@@ -1081,11 +1083,8 @@ try {
         town: order.town || payment.town || (client as any)?.town,
         zipCode: order.zipCode || payment.zipCode || (client as any)?.zipCode,
         country: order.country || payment.country || (client as any)?.country,
-        isRegisterAsCompany: order.isRegisterAsCompany,
-        companyName: order.companyName,
-        ICO: order.ICO,
-        DIC: order.DIC,
-        IC_DPH: order.IC_DPH,
+        // Company info from the order, the checkout form or the company profile
+        ...resolveCompanyBilling(order as any, payment as any, client as any),
       };
 
 
@@ -1283,16 +1282,17 @@ const cancelRequest = async (orderId: string, userId: string, reason: string) =>
 
   await order.save();
 
+  // Requested by the client → professional receives it; otherwise the client receives it
+  const requestedByClient = order.userId.toString() === userId;
+
   sentNotificationForCancelRequest({
     orderType: order.orderType,
     requestedBy: new mongoose.Types.ObjectId(userId),
-    receiverId:
-      order.userId.toString() === userId
-        ? order.serviceProviderId
-        : order.userId,
+    receiverId: requestedByClient ? order.serviceProviderId : order.userId,
     serviceType: order.serviceType,
     title: order.title || "",
     reason,
+    receiverIsClient: !requestedByClient,
   }).catch((err) => console.error("Notification failed:", err));
 
   return order;

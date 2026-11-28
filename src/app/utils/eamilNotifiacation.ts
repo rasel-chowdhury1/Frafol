@@ -2111,7 +2111,8 @@ const sendCancelRequestEmail = async ({
   serviceType,
   title,
   reason,
-  receiverRole
+  receiverRole,
+  receiverIsClient,
 }: {
   sentTo: string;
   receiverName: string;
@@ -2120,14 +2121,29 @@ const sendCancelRequestEmail = async ({
   title: string;
   reason?: string;
   receiverRole: string;
+  // true  → the customer receives it (the PROFESSIONAL asked to cancel)
+  // false → the professional receives it (the CLIENT asked to cancel)
+  // When not given, fall back to the receiver's role.
+  receiverIsClient?: boolean;
 }): Promise<void> => {
 
-  const isServiceProvider = ['photographer', 'videographer', 'both'].includes(receiverRole);
-  const reviewRequestUrl = isServiceProvider
-    ? `${clientUrl}/dashboard/professional/event-orders?tab=cancelRequest`
-    : `${clientUrl}/dashboard/my-account/orders?tab=cancelRequest`;
+  const isClientReceiver =
+    receiverIsClient ?? !['photographer', 'videographer', 'both'].includes(receiverRole);
+
+  const reviewRequestUrl = isClientReceiver
+    ? `${clientUrl}/dashboard/my-account/orders?tab=cancelRequest`
+    : `${clientUrl}/dashboard/professional/event-orders?tab=cancelRequest`;
 
   const serviceTypeLabel = title || getServiceTypeLabel(serviceType) || 'order';
+
+  // Wording depends on who asked: the customer must see that the PROFESSIONAL wants to cancel
+  const headerTitle = isClientReceiver
+    ? 'Profesionál požiadal o zrušenie objednávky'
+    : 'Klient požiadal o zrušenie objednávky';
+  const requesterLabel = isClientReceiver ? 'Profesionál' : 'Klient';
+  const subject = isClientReceiver
+    ? 'Profesionál požiadal o zrušenie Vašej objednávky – vyžaduje sa odpoveď'
+    : 'Žiadosť o zrušenie objednávky – vyžaduje sa odpoveď';
 
   const emailBody = `
     <div style="font-family: Arial, sans-serif; max-width: 600px; margin: 0 auto; border: 1px solid #e0e0e0; border-radius: 8px; overflow: hidden; background-color: #ffffff;">
@@ -2140,7 +2156,7 @@ const sendCancelRequestEmail = async ({
           style="max-width: 150px; height: auto; display: block; margin: 0 auto 12px;"
         />
         <h1 style="color: #ffffff; margin: 0; font-size: 22px;">
-          Klient požiadal o zrušenie objednávky
+          ${headerTitle}
         </h1>
       </div>
 
@@ -2149,7 +2165,7 @@ const sendCancelRequestEmail = async ({
         <p>Dobrý deň, <strong>${receiverName}</strong>,</p>
 
         <p>
-          <strong>${requesterName}</strong> požiadal o zrušenie objednávky <strong>${serviceTypeLabel}</strong>. Pozrite si jeho žiadosť a rozhodnite, či ju schválite alebo zamietnete.
+          ${requesterLabel} <strong>${requesterName}</strong> požiadal(a) o zrušenie objednávky <strong>${serviceTypeLabel}</strong>. Pozrite si žiadosť a rozhodnite, či ju schválite alebo zamietnete.
         </p>
 
         ${reason ? `
@@ -2190,7 +2206,7 @@ const sendCancelRequestEmail = async ({
     </div>
   `;
 
-  await sendEmail(sentTo, 'Žiadosť o zrušenie objednávky – vyžaduje sa odpoveď', emailBody);
+  await sendEmail(sentTo, subject, emailBody);
 };
 
 const sendRefundRequiredEmail = async ({
@@ -4626,17 +4642,29 @@ const sendGearOrderInvoiceEmail = async (params: GearOrderInvoiceParams): Promis
     loginAsCompany, companyName, ico, dic, ic_dph,invoiceUrl
   } = params;
 
-  const itemRows = items.map((item, i) => `
-    <tr style="background-color:${i % 2 === 0 ? '#fafafa' : '#ffffff'};">
-      <td style="padding:10px 8px;font-size:13px;border-bottom:1px solid #f0f0f0;">
-        <strong>${item.name}</strong><br/>
-        <span style="color:#777;font-size:12px;">Objednávka: ${item.orderId} &bull; Stav: ${item.condition === 'new' ? 'Nové' : 'Použité'}</span>
-      </td>
-      <td style="padding:10px 8px;font-size:13px;border-bottom:1px solid #f0f0f0;text-align:right;">${item.basePrice.toFixed(2)} EUR</td>
-      <td style="padding:10px 8px;font-size:13px;border-bottom:1px solid #f0f0f0;text-align:right;">${item.vatAmount.toFixed(2)} EUR</td>
-      <td style="padding:10px 8px;font-size:13px;border-bottom:1px solid #f0f0f0;text-align:right;">${item.shippingCost.toFixed(2)} EUR</td>
-      <td style="padding:10px 8px;font-size:13px;border-bottom:1px solid #f0f0f0;text-align:right;font-weight:bold;">${item.totalPrice.toFixed(2)} EUR</td>
-    </tr>
+  // Mobile-friendly: one stacked block per item (label | value rows) instead of a
+  // 5-column table, which overflowed on phones. No media queries needed, so it
+  // renders the same in Gmail, Apple Mail and Outlook.
+  const priceRow = (label: string, value: string, bold = false) => `
+    <tr>
+      <td style="padding:4px 0;font-size:13px;color:#777;">${label}</td>
+      <td style="padding:4px 0;font-size:13px;text-align:right;white-space:nowrap;${bold ? 'font-weight:bold;color:#333;' : ''}">${value}</td>
+    </tr>`;
+
+  const itemRows = items.map((item) => `
+    <div style="border:1px solid #e0e0e0;border-radius:6px;padding:12px 14px;margin-bottom:12px;background-color:#fafafa;">
+      <div style="font-size:14px;font-weight:bold;color:#333;word-break:break-word;">${item.name}</div>
+      <div style="font-size:12px;color:#777;margin:4px 0 8px;word-break:break-word;">
+        Objednávka: ${item.orderId} &bull; Stav: ${item.condition === 'new' ? 'Nové' : 'Použité'}
+      </div>
+      <table style="width:100%;border-collapse:collapse;" role="presentation">
+        ${priceRow('Základ', `${item.basePrice.toFixed(2)} EUR`)}
+        ${priceRow('DPH', `${item.vatAmount.toFixed(2)} EUR`)}
+        ${priceRow('Doprava', `${item.shippingCost.toFixed(2)} EUR`)}
+        <tr><td colspan="2" style="border-top:1px solid #e0e0e0;padding:0;height:4px;"></td></tr>
+        ${priceRow('Spolu', `${item.totalPrice.toFixed(2)} EUR`, true)}
+      </table>
+    </div>
   `).join('');
 
   const billingRows = loginAsCompany ? `
@@ -4660,8 +4688,8 @@ const sendGearOrderInvoiceEmail = async (params: GearOrderInvoiceParams): Promis
 
         <table style="width:100%;border-collapse:collapse;margin:20px 0;font-size:13px;">
           <tr>
-            <td style="padding:4px 0;color:#777;">ID transakcie</td>
-            <td style="padding:4px 0;text-align:right;font-weight:bold;">${transactionId}</td>
+            <td style="padding:4px 8px 4px 0;color:#777;white-space:nowrap;vertical-align:top;">ID transakcie</td>
+            <td style="padding:4px 0;text-align:right;font-weight:bold;word-break:break-all;">${transactionId}</td>
           </tr>
           <tr>
             <td style="padding:4px 0;color:#777;">Dátum platby</td>
@@ -4678,7 +4706,7 @@ const sendGearOrderInvoiceEmail = async (params: GearOrderInvoiceParams): Promis
         <p style="font-weight:bold;font-size:14px;margin-bottom:8px;">Doručovacia adresa</p>
         <table style="width:100%;border-collapse:collapse;">
           <tr>
-           <td style="padding:4px 8px;color:#777;font-size:13px;">Dátum platby</td>
+           <td style="padding:4px 8px;color:#777;font-size:13px;">Meno</td>
            <td style="padding:4px 8px;font-size:13px;">${customerName}</td>
           </tr>
           ${shippingAddress ? `
@@ -4692,20 +4720,7 @@ const sendGearOrderInvoiceEmail = async (params: GearOrderInvoiceParams): Promis
         <hr style="border:none;border-top:1px solid #e0e0e0;margin:20px 0;" />
 
         <p style="font-weight:bold;font-size:14px;margin-bottom:8px;">Objednané položky</p>
-        <table style="width:100%;border-collapse:collapse;">
-          <thead>
-            <tr style="background-color:#f5f5f5;">
-              <th style="padding:8px;text-align:left;font-size:12px;color:#555;border-bottom:2px solid #e0e0e0;">Položka</th>
-              <th style="padding:8px;text-align:right;font-size:12px;color:#555;border-bottom:2px solid #e0e0e0;">Základ</th>
-              <th style="padding:8px;text-align:right;font-size:12px;color:#555;border-bottom:2px solid #e0e0e0;">DPH</th>
-              <th style="padding:8px;text-align:right;font-size:12px;color:#555;border-bottom:2px solid #e0e0e0;">Doprava</th>
-              <th style="padding:8px;text-align:right;font-size:12px;color:#555;border-bottom:2px solid #e0e0e0;">Spolu</th>
-            </tr>
-          </thead>
-          <tbody>
-            ${itemRows}
-          </tbody>
-        </table>
+        ${itemRows}
 
         <table style="width:100%;border-collapse:collapse;font-size:14px;margin-top:16px;">
           <tr>

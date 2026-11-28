@@ -2340,7 +2340,20 @@ const getMyEarnings = async (
       Payment.find(eventPaymentQuery)
         .populate('userId', 'name companyName profileImage email  address town zipCode ico dic ic_dph')
         .populate('serviceProviderId', 'name companyName profileImage email ico dic ic_dph  address town zipCode')
-        .populate('eventOrderId', 'orderId title serviceType orderType date price priceWithServiceFee vatAmount totalPrice statusTimestamps'),
+        // Everything the earnings invoice needs: order/price/date fields + the
+        // client's billing & company info (the invoice was missing company data)
+        .populate(
+          'eventOrderId',
+          [
+            // order / invoice / totals / dates
+            'orderId title serviceType orderType date packageId packageName',
+            'price priceWithServiceFee vatAmount totalPrice couponCode couponDiscount',
+            'statusTimestamps invoices',
+            // client billing + company info
+            'name streetAddress town zipCode country',
+            'isRegisterAsCompany companyName ICO DIC IC_DPH',
+          ].join(' '),
+        ),
       restQuery,
     )
       .filter()

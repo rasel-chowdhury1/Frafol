@@ -105,7 +105,7 @@ const getPendingCommunities = catchAsync(async (req: Request, res: Response) => 
 
 const getCommentsById = catchAsync(async (req, res) => {
   const { id } = req.params;          // Community ID from URL
-  const userId = req.user.userId;
+  const userId = req.user?.userId;
 
   const result = await CommunityService.getCommentsById(
     id,

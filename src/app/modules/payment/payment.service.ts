@@ -17,6 +17,7 @@ import { User } from '../user/user.model';
 import {sendEmailAndNotification, sendEventOrderInvoiceEmail, sendWorkshopInvoiceEmail, sendGearOrderInvoiceEmail } from '../../utils/eamilNotifiacation';
 import httpStatus from 'http-status';
 import config from '../../config';
+import { resolveCompanyBilling } from '../../utils/companyBilling';
 
 /**
  * 🔹 Create Payment Session (Stripe Checkout)
@@ -100,6 +101,16 @@ const confirmPayment = async (sessionId: string) => {
       );
     }
 
+    // 🔹 Already processed (page refresh / back button / URL opened again):
+    // do nothing, otherwise participants, subscription days and emails get duplicated.
+    // A concurrent second request still collides on the payment.save() below
+    // (MongoDB write conflict) and its transaction is rolled back.
+    if (payment.paymentStatus === 'completed') {
+      await dbSession.abortTransaction();
+      dbSession.endSession();
+      return payment;
+    }
+
     // 🔹 Handle Payment Status
     if (paymentIntent.status === 'succeeded') {
       payment.paymentStatus = 'completed';
@@ -143,10 +154,12 @@ const confirmPayment = async (sessionId: string) => {
           process.nextTick(async () => {
             try {
               const [client, provider] = await Promise.all([
-                User.findById(payment.userId).select('name email address town zipCode country').lean(),
+                User.findById(payment.userId).select('name email address town zipCode country role companyName ico dic ic_dph').lean(),
                 User.findById(payment.serviceProviderId).select('name').lean(),
               ]);
               if (client?.email) {
+                // Company info from the order, the checkout form or the company profile
+                const company = resolveCompanyBilling(updatedOrder as any, payment as any, client as any);
                 const price = updatedOrder.price || 0;
                 const totalPrice = updatedOrder.totalPrice || payment.amount;
                 const serviceFee = (updatedOrder.priceWithServiceFee || 0) - price;
@@ -176,11 +189,7 @@ const confirmPayment = async (sessionId: string) => {
                   town: payment.town || updatedOrder.town || (client as any).town,
                   zipCode: payment.zipCode || updatedOrder.zipCode || (client as any).zipCode,
                   country: payment.country || updatedOrder.country || (client as any).country,
-                  isRegisterAsCompany: payment.isRegisterAsCompany,
-                  companyName: payment.companyName,
-                  ICO: payment.ICO,
-                  DIC: payment.DIC,
-                  IC_DPH: payment.IC_DPH,
+                  ...company,
                   serviceProviderName: (provider as any)?.name || undefined,
                   invoiceUrl,
                   billInfoShow: true
@@ -476,21 +485,29 @@ const confirmPayment = async (sessionId: string) => {
         days: payment.subscriptionDays,
         expireDate,
       });
-    } 
-    else {
+      }
+      else {
+        // Money WAS taken — keep the payment 'completed' (never mark it failed),
+        // but the linked order data is missing, so it needs a manual check.
+        console.error('⚠️ Payment succeeded but no matching order to update — check manually', {
+          paymentId: payment._id,
+          paymentType: payment.paymentType,
+          sessionId,
+        });
+      }
+    } else {
+      // Stripe did not confirm the money → mark failed
       payment.paymentStatus = 'failed';
       await payment.save({ session: dbSession });
-      console.log('❌ Payment failed for session:', sessionId);
+      console.log('❌ Payment failed for session:', sessionId, 'status:', paymentIntent.status);
     }
 
-    // ✅ Commit all DB changes
+    // ✅ Commit all DB changes (success AND failure paths)
     await dbSession.commitTransaction();
     dbSession.endSession();
 
     return payment;
-  } 
-}
-  catch (error) {
+  } catch (error) {
     // ❌ Rollback all DB operations on failure
     await dbSession.abortTransaction();
     dbSession.endSession();

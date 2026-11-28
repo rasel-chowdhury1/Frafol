@@ -975,6 +975,7 @@ export const sentNotificationForCancelRequest = async ({
   serviceType,
   title,
   reason,
+  receiverIsClient,
 }: {
   orderType: 'direct' | 'custom';
   requestedBy: mongoose.Types.ObjectId;
@@ -982,6 +983,7 @@ export const sentNotificationForCancelRequest = async ({
   serviceType?: string;
   title: string;
   reason?: string;
+  receiverIsClient?: boolean; // true when the professional asked and the customer receives it
 }) => {
   const sender = await User.findById(requestedBy).select('name profileImage');
   const receiver = await User.findById(receiverId).select('name email role');
@@ -1018,8 +1020,9 @@ export const sentNotificationForCancelRequest = async ({
       serviceType,
       title,
       reason,
-      receiverRole: receiver.role
-    }).catch((err) => console.error('Email failed:', err));
+      receiverRole: receiver.role,
+      receiverIsClient,
+    }).catch((err) => console.error('Cancel request email failed:', err));
   }
 };
 

@@ -10,6 +10,7 @@ import { WorkshopParticipant } from "../workshopParticipant/workshopParticipant.
 import { Workshop } from "../workshop/workshop.model";
 import httpStatus from "http-status";
 import { Coupon } from "../coupon/coupon.model";
+import { Subscription } from "../subscription/subscription.model";
 /**
  * 🔹 Create Stripe Payment Session
  */
@@ -111,16 +112,20 @@ const createPaymentSession = catchAsync(async (req: Request, res: Response) => {
     case "subscription": {
 
 
-      const { amount: reqAmount, days } = req.body;
+      // Only `days` comes from the client. The PRICE is always read from the
+      // Subscription plan in the DB — never trust an amount sent by the frontend.
+      const days = Number(req.body.days);
 
-      if (!reqAmount || !days) {
-        throw new AppError(
-          400,
-          "amount and days are required for subscription payment"
-        );
+      if (!days) {
+        throw new AppError(400, "days is required for subscription payment");
       }
 
-      amount = Number(reqAmount);
+      const plan = await Subscription.findOne({ duration: days, isActive: true });
+      if (!plan) {
+        throw new AppError(404, "Subscription plan not found for the selected duration");
+      }
+
+      amount = Number(plan.price);
       commission = 0;
       netAmount = amount;
 
@@ -224,17 +229,14 @@ const createPaymentSession = catchAsync(async (req: Request, res: Response) => {
 
   
 
-   await PaymentService.confirmPayment(
-    String(session_id)
-  );
+  const payment = await PaymentService.confirmPayment(String(session_id));
 
+  // Only a really completed payment goes to the success page
+  if (payment?.paymentStatus === "completed") {
+    return res.redirect(`${process.env.FRONT_URL}/success`);
+  }
 
-
-  
-  // Redirect to frontend success page
-  return res.redirect(
-    `${process.env.FRONT_URL}/success`
-  );
+  return res.redirect(`${process.env.FRONT_URL}/payment-failed`);
 
 });
 
