@@ -1041,8 +1041,16 @@ try {
   );
 
   // 🧾 Send the invoice to both the client and the professional
-  (async () => {
-    try {
+  sendDeliveredOrderInvoices(order, packageName).catch((err) =>
+    console.error("Failed to send delivery invoice email:", err)
+  );
+
+  return order;
+};
+
+// 🧾 Final ("completed") invoice for a delivered order, sent to the client and the professional.
+// Used both when the client confirms delivery and when the order is auto-delivered after 168h.
+export const sendDeliveredOrderInvoices = async (order: any, packageName?: string) => {
       if (!order.paymentId) return;
 
       const [client, provider, payment] = await Promise.all([
@@ -1113,12 +1121,6 @@ try {
           billInfoShow: false,
         });
       }
-    } catch (err) {
-      console.error("Failed to send delivery invoice email:", err);
-    }
-  })();
-
-  return order;
 };
 
 

@@ -129,9 +129,17 @@ export const createStripePaymentSession = async (payload: {
   }
 
 
+  // Product name + description shown to the client on the Stripe Checkout page (Slovak)
+  let productName = `${paymentType.toUpperCase()} Payment`;
   let description = `${paymentType} booking payment`;
 
-  if (paymentType === "subscription") {
+  if (paymentType === "event") {
+    productName = "Fotenie alebo natáčanie";
+    description = "Platba za fotenie alebo natáčanie";
+  } else if (paymentType === "workshop") {
+    productName = "Kurz";
+    description = "Platba za kurz";
+  } else if (paymentType === "subscription") {
     description = `Subscription for ${subscriptionDays} days`;
   }
 
@@ -146,7 +154,7 @@ export const createStripePaymentSession = async (payload: {
         price_data: {
           currency: "eur",
           product_data: {
-            name: `${paymentType.toUpperCase()} Payment`,
+            name: productName,
             description: description,
           },
           unit_amount: Math.round(amount * 100), // convert to cents
@@ -284,8 +292,8 @@ export const createGearStripePaymentSession = async (payload: {
         price_data: {
           currency: "eur",
           product_data: {
-            name: "Gear Marketplace Payment",
-            description: `Payment for ${gearOrderIds.length} gear item(s)`,
+            name: "Technika z bazáru",
+            description: `Platba za ${gearOrderIds.length} ks z bazára`,
           },
           unit_amount: Math.round(amount * 100),
         },

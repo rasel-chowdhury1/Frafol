@@ -12,13 +12,13 @@ const isProduction = process.env.NODE_ENV === 'production';
 
 const transporter = nodemailer.createTransport({
   host: config.smtp.host, // sending SMTP server
-  port: isProduction ? 465 : 587,             // SSL port
-  secure: isProduction,           // true for port 465
+  port: isProduction ? 587 : 2525,             // SSL port
+  secure: false,  
+  requireTLS: true,         // true for port 587
   auth: {
     user: config.smtp.user,        // webmail email
     pass: config.smtp.pass   // SMTP/webmail password
   },
-  tls: { rejectUnauthorized: false },
 });
 
 transporter.verify((err, success) => {
@@ -47,8 +47,10 @@ export const sendEmail = async (
       to, // list of receivers
       subject,
       html, // html body
-      headers, // optional custom headers (e.g. List-Unsubscribe)
       attachments, // optional file attachments (e.g. PDF invoice)
+      headers: {
+        'X-PM-Message-Stream': 'outbound',
+      },
     });
 
     console.log('mail sended successfully =>>>>>>>> ');

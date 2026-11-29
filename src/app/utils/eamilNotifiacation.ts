@@ -3246,6 +3246,7 @@ const sendOrderAutoCancelledEmail = async ({
   title?: string;
   kind?: 'event' | 'gear';
 }): Promise<void> => {
+
   const label = title ? `<strong>„${title}“</strong> ` : '';
   const isClient = recipientRole === 'client';
   // event (package/custom): 72 hours after acceptance; gear (marketplace): 7 days after the order
@@ -3297,8 +3298,8 @@ const sendOrderAutoDeliveredEmail = async ({
   const buttonUrl =
     kind === 'gear'
       ? isClient
-        ? `${clientUrl}/dashboard/my-account/gear-order`
-        : `${clientUrl}/dashboard/professional/gear-order`
+        ? `${clientUrl}/dashboard/my-account/gear-order?tab=delivered`
+        : `${clientUrl}/dashboard/professional/gear-purchases?tab=delivered`
       : isClient
         ? `${clientUrl}/dashboard/my-account/orders?tab=delivered`
         : `${clientUrl}/dashboard/professional/event-orders?tab=delivered`;

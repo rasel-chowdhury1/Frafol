@@ -141,7 +141,7 @@ const ensureExpressAccount = async (user: {
           : {}),
       },
       // agreement is part of the key: Stripe rejects a reused key with different params
-      { idempotencyKey: `frafol-connect-account-${userId}-${serviceAgreement}` },
+      { idempotencyKey: `frafol-connect-accountV3-${userId}-${serviceAgreement}` },
     ),
   );
 

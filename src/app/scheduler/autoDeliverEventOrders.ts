@@ -11,6 +11,7 @@ import {
   sentNotificationForOrderAutoDelivered,
   sentNotificationForAutoDeliveryReminder,
 } from '../../socketIo';
+import { sendDeliveredOrderInvoices } from '../modules/eventOrder/eventOrder.service';
 
 // ─── Timing rules (all calculated in milliseconds, so they are timezone / DST independent) ──
 export const HOUR_MS = 60 * 60 * 1000;
@@ -28,11 +29,14 @@ export interface AutoJobDeps {
   notifyAutoCancelled: typeof sentNotificationForOrderAutoCancelled;
   notifyAutoDelivered: typeof sentNotificationForOrderAutoDelivered;
   notifyReminder: typeof sentNotificationForAutoDeliveryReminder;
+  // Final ("completed") invoice to client + professional, same as a manual delivery confirmation
+  sendDeliveredInvoices?: typeof sendDeliveredOrderInvoices;
 }
 const defaultDeps: AutoJobDeps = {
   notifyAutoCancelled: sentNotificationForOrderAutoCancelled,
   notifyAutoDelivered: sentNotificationForOrderAutoDelivered,
   notifyReminder: sentNotificationForAutoDeliveryReminder,
+  sendDeliveredInvoices: sendDeliveredOrderInvoices,
 };
 
 // In-process guard: a slow run must not overlap with the next cron tick.
@@ -69,7 +73,8 @@ export const processAutoCancelUnpaid = async (
     };
 
     const candidates = await EventOrder.find(eligible).select('_id').lean();
-    const reason = `Auto-cancelled after ${AUTO_CANCEL_HOURS} hours — payment not received`;
+    const reason = `Automaticky zrušené po ${AUTO_CANCEL_HOURS} hodinách z dôvodu neprijatia platby.
+`;
     let cancelled = 0;
 
     for (const { _id } of candidates) {
@@ -156,6 +161,13 @@ export const processAutoDeliver = async (
             title: (order.packageId as any)?.title || order.title,
           })
           .catch((err) => logger.error(`[AutoDeliver] Notification failed for ${order.orderId}`, err));
+
+        // Second (final) invoice email — was only sent when the client confirmed delivery manually
+        if (deps.sendDeliveredInvoices) {
+          await deps
+            .sendDeliveredInvoices(order, (order.packageId as any)?.title)
+            .catch((err) => logger.error(`[AutoDeliver] Invoice email failed for ${order.orderId}`, err));
+        }
       } catch (err) {
         logger.error(`[AutoDeliver] Failed to deliver order ${_id}`, err);
       }

@@ -386,6 +386,33 @@ describe('auto-cancel unpaid package + custom orders (72h)', () => {
 });
 
 // ═════════════════════════════════════════════════════════════════════════════
+describe('auto-delivery sends the final (second) invoice email', () => {
+  test('auto-delivered event order → invoices sent once, with the package title; a re-run sends nothing', async () => {
+    const o = makeEvent({ status: 'deliveryRequest', statusTimestamps: { deliveryRequestAt: hoursAgo(168) } });
+    const { deps } = makeDeps();
+    const invoices: any[] = [];
+    const withInvoices = { ...deps, sendDeliveredInvoices: async (order: any, pkg?: string) => void invoices.push({ order, pkg }) };
+
+    assert.equal(await processAutoDeliver(NOW, withInvoices), 1);
+    assert.equal(await processAutoDeliver(NOW, withInvoices), 0);
+    assert.equal(invoices.length, 1);
+    assert.equal(String(invoices[0].order._id), String(o._id));
+    assert.equal(invoices[0].order.status, 'delivered');
+    assert.equal(invoices[0].pkg, 'Gold package');
+  });
+
+  test('a failing invoice email does not stop other orders being delivered', async () => {
+    makeEvent({ status: 'deliveryRequest', statusTimestamps: { deliveryRequestAt: hoursAgo(200) } });
+    makeEvent({ status: 'deliveryRequest', statusTimestamps: { deliveryRequestAt: hoursAgo(200) } });
+    const { deps, delivered } = makeDeps();
+    const failing = { ...deps, sendDeliveredInvoices: async () => { throw new Error('smtp down'); } };
+
+    assert.equal(await processAutoDeliver(NOW, failing), 2);
+    assert.equal(delivered.length, 2);
+  });
+});
+
+// ═════════════════════════════════════════════════════════════════════════════
 describe('auto-cancel unpaid marketplace (gear) orders (7 days)', () => {
   test('pending gear order is cancelled at 7 days and BOTH seller and buyer are notified', async () => {
     const o = makeGear({ orderStatus: 'pending', createdAt: hoursAgo(168) });
