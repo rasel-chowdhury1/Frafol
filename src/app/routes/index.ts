@@ -30,6 +30,7 @@ import { WorkshopParticipantRoutes } from "../modules/workshopParticipant/worksh
 import { EmailUnsubscribeRoutes } from "../modules/emailUnsubscribe/emailUnsubscribe.route";
 import { MySubscriptionRoutes } from "../modules/mySubscription/mySubscription.route";
 import { EmailTestRoutes } from "../modules/emailTest/emailTest.route";
+import { StripeConnectRoutes } from "../modules/stripeConnect/stripeConnect.route";
 
 const router = Router();
 
@@ -159,6 +160,11 @@ const moduleRoutes = [
    {
       path: "/email-test",
       route: EmailTestRoutes
+   },
+
+   {
+      path: "/stripe-connect",
+      route: StripeConnectRoutes
    }
 
 ];

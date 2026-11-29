@@ -2,7 +2,7 @@ import bcrypt from 'bcrypt';
 import { Error, model, Schema } from 'mongoose';
 import config from '../../config';
 import { TUser, UserModel } from './user.interface';
-import { USER_ROLE } from './user.constants';
+import { STRIPE_ACCOUNT_STATUS, USER_ROLE } from './user.constants';
 
 const userSchema = new Schema<TUser>(
   {
@@ -190,7 +190,37 @@ const userSchema = new Schema<TUser>(
     emailNotificationsEnabled: {
       type: Boolean,
       default: true,
-    }
+    },
+
+    // Stripe Connect (Express) payout account.
+    // `select: false` keeps these out of every normal user query (several user endpoints are public);
+    // read them explicitly with STRIPE_CONNECT_USER_FIELDS.
+    stripeAccountId: {
+      type: String,
+      default: null,
+      select: false,
+    },
+    stripeAccountStatus: {
+      type: String,
+      enum: Object.values(STRIPE_ACCOUNT_STATUS),
+      default: STRIPE_ACCOUNT_STATUS.NOT_CONNECTED,
+      select: false,
+    },
+    stripeDetailsSubmitted: {
+      type: Boolean,
+      default: false,
+      select: false,
+    },
+    stripePayoutsEnabled: {
+      type: Boolean,
+      default: false,
+      select: false,
+    },
+    stripeTransfersEnabled: {
+      type: Boolean,
+      default: false,
+      select: false,
+    },
   },
   {
     timestamps: true,
@@ -198,6 +228,13 @@ const userSchema = new Schema<TUser>(
       virtuals: true,
     },
   },
+);
+
+// One Stripe account belongs to one user; also used by the Connect webhook lookup.
+// Partial so the many users with stripeAccountId = null do not collide.
+userSchema.index(
+  { stripeAccountId: 1 },
+  { unique: true, partialFilterExpression: { stripeAccountId: { $type: 'string' } } },
 );
 
 userSchema.pre('save', async function (next) {

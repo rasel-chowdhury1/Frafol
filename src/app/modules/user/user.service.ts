@@ -34,7 +34,7 @@ import Notification from '../notifications/notifications.model';
 import mongoose, { Types } from 'mongoose';
 import { getAdminId } from '../../DB/adminStrore';
 import { emitNotification, sentNotificationForAccountDeleteRequest, sentNotificationForProfileDeclined } from '../../../socketIo';
-import { USER_ROLE, UserRole } from './user.constants';
+import { STRIPE_CONNECT_USER_FIELDS, USER_ROLE, UserRole } from './user.constants';
 import { deleteFileFromS3, deleteFilesFromS3, resolveFileUrl, resolveFileUrls } from '../../helpers/s3FileHelper';
 import { getUserPackageAndReviewStats } from '../package/package.service';
 import { GearOrder } from '../gearOrder/gearOrder.model';
@@ -1481,7 +1481,12 @@ const getAllUserQuery = async (
   // if type is undefined or invalid, no role filter is applied (all users included)
 
   // Build query with QueryBuilder
-  const userQuery = new QueryBuilder(User.find(filter), rest)
+  // Admin-only list: include the creator's Stripe Connect payout state (select:false fields).
+  // Must be selected BEFORE .fields(): a "+path" added after its "-__v" projection is dropped.
+  const userQuery = new QueryBuilder(
+    User.find(filter).select(STRIPE_CONNECT_USER_FIELDS),
+    rest,
+  )
     .search(['name', 'sureName', 'companyName', 'email'])
     .filter()
     .sort()

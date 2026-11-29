@@ -53,6 +53,7 @@ const {
   AUTO_DELIVER_HOURS,
   cutoffFor,
   processAutoCancelUnpaid,
+  processGearAutoCancelUnpaid,
   processAutoDeliver,
   processGearAutoDeliver,
   runAutoCancelUnpaidJob,
@@ -385,6 +386,37 @@ describe('auto-cancel unpaid package + custom orders (72h)', () => {
 });
 
 // ═════════════════════════════════════════════════════════════════════════════
+describe('auto-cancel unpaid marketplace (gear) orders (7 days)', () => {
+  test('pending gear order is cancelled at 7 days and BOTH seller and buyer are notified', async () => {
+    const o = makeGear({ orderStatus: 'pending', createdAt: hoursAgo(168) });
+    const { deps, cancelled } = makeDeps();
+
+    assert.equal(await processGearAutoCancelUnpaid(NOW, deps), 1);
+    assert.equal(o.orderStatus, 'cancelled'); // → shows in the seller's "cancelled" tab
+    assert.match(o.cancelReason, /7 days — payment not received/);
+    assert.deepEqual(o.statusTimestamps.cancelledAt, NOW);
+    assert.equal(cancelled.length, 1);
+    assert.equal(cancelled[0].kind, 'gear');
+    assert.equal(String(cancelled[0].professionalId), String(o.sellerId));
+    assert.equal(String(cancelled[0].clientId), String(o.clientId));
+    assert.equal(cancelled[0].title, 'Canon 24-70');
+  });
+
+  test('younger than 7 days, paid, or deleted orders are untouched; a second run notifies nothing', async () => {
+    makeGear({ orderStatus: 'pending', createdAt: hoursAgo(168, +1) });
+    makeGear({ orderStatus: 'inProgress', createdAt: hoursAgo(300) });
+    makeGear({ orderStatus: 'pending', isDeleted: true, createdAt: hoursAgo(300) });
+    makeGear({ orderStatus: 'pending', createdAt: hoursAgo(300) });
+    const { deps, cancelled } = makeDeps();
+
+    assert.equal(await processGearAutoCancelUnpaid(NOW, deps), 1);
+    assert.equal(await processGearAutoCancelUnpaid(NOW, deps), 0);
+    assert.deepEqual(gears.docs.map((d) => d.orderStatus), ['pending', 'inProgress', 'pending', 'cancelled']);
+    assert.equal(cancelled.length, 1);
+  });
+});
+
+// ═════════════════════════════════════════════════════════════════════════════
 describe('auto-delivery (168h) — package, custom and marketplace', () => {
   for (const orderType of ['direct', 'custom']) {
     test(`${orderType}: deliveryRequest is delivered at exactly 168h`, async () => {
@@ -545,6 +577,25 @@ describe('notifications + emails reach BOTH parties', () => {
     assert.match(proMail.html, /klient neuhradil platbu do 72 hodín/);
     assert.match(clientMail.html, /EVT-1/);
     assert.match(clientMail.subject, /EVT-1/);
+  });
+
+  test('gear auto-cancel: seller AND buyer get an in-app notification and an email naming the 7-day payment reason', async () => {
+    await socket.sentNotificationForOrderAutoCancelled({
+      kind: 'gear', clientId: client._id, professionalId: pro._id, orderId: 'GEAR-1', title: 'Canon', emit,
+    });
+
+    const toClient = inApp.find((n) => String(n.receiverId) === String(client._id))!;
+    const toPro = inApp.find((n) => String(n.receiverId) === String(pro._id))!;
+    assert.equal(inApp.length, 2);
+    assert.equal(toPro.type, 'GearOrderCancelled');
+    assert.match(toPro.text, /klient neuhradil platbu do 7 dní/);
+    assert.match(toClient.text, /platba nebola prijatá do 7 dní/);
+
+    assert.equal(sentMails.length, 2);
+    const proMail = mailTo(pro.email)[0];
+    assert.match(proMail.html, /klient neuhradil platbu do 7 dní/);
+    assert.match(proMail.html, /professional\/gear-order\?tab=cancelled/);
+    assert.match(mailTo(client.email)[0].html, /my-account\/gear-order\?tab=cancelled/);
   });
 
   for (const kind of ['event', 'gear']) {

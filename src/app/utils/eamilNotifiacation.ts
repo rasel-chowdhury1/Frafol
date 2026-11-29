@@ -572,19 +572,9 @@ const frafolChoiceEmail = async ({
   planName,
   planDays,
   amount,
-  vatAmount = 0,
   currency = 'EUR',
   purchaseDate,
   expiryDate,
-  transactionId,
-  paymentMethod,
-  companyName,
-  ICO,
-  DIC,
-  IC_DPH,
-  streetAddress,
-  town,
-  country,
 }: FrafolChoiceEmailParams): Promise<void> => {
   const emailBody = `
   <div style="font-family:Arial,sans-serif;max-width:600px;margin:0 auto;border:1px solid #e0e0e0;border-radius:8px;overflow:hidden;background-color:#fff;">
@@ -645,37 +635,8 @@ const frafolChoiceEmail = async ({
   </div>
   `;
 
-  let attachments: { filename: string; content: Buffer; contentType?: string }[] | undefined;
-  try {
-    if (amount !== undefined && orderId) {
-      const pdfBuffer = await generateFrafolChoiceInvoicePdf({
-        invoiceNumber: orderId,
-        invoiceDate: purchaseDate || new Date().toLocaleDateString('en-GB'),
-        transactionId: transactionId || orderId,
-        paymentMethod,
-        professionalName: name,
-        companyName,
-        ICO,
-        DIC,
-        IC_DPH,
-        streetAddress,
-        town,
-        country,
-        planDays: planDays || 0,
-        basePrice: amount - vatAmount,
-        vatAmount,
-        totalPrice: amount,
-        currency,
-      });
-      attachments = [
-        { filename: `Frafol-Choice-Invoice-${orderId}.pdf`, content: pdfBuffer, contentType: 'application/pdf' },
-      ];
-    }
-  } catch (err) {
-    console.error('❌ Failed to generate Frafol Choice invoice PDF:', err);
-  }
-
-  await sendEmail(sentTo, 'Odporúča Frafol – aktivácia a potvrdenie objednávky', emailBody, undefined, attachments);
+  // no PDF invoice attached: the invoice is available from the dashboard (button above)
+  await sendEmail(sentTo, 'Odporúča Frafol – aktivácia a potvrdenie objednávky', emailBody);
 };
 
 
@@ -1531,6 +1492,25 @@ const sendOrderAcceptedEmail = async ({
       ? `${clientUrl}/dashboard/my-account/orders?tab=accepted`
       : `${clientUrl}/dashboard/my-account/orders?tab=orderOffer`;
 
+  // direct (package) order and custom order use different subjects; the header uses the same text
+  const subject =
+    orderType === 'direct'
+      ? 'Máte novú cenovú ponuku'
+      : 'Váš balík je pripravený na zaplatenie';
+
+  // package: "schválil vašu žiadosť o balík "X"" / custom: "pre vás pripravil cenovú ponuku na X"
+  const actionText =
+    orderType === 'direct'
+      ? packageName
+        ? `schválil vašu žiadosť o balík <strong>"${packageName}"</strong>`
+        : 'schválil vašu žiadosť o balík'
+      : `pre vás pripravil cenovú ponuku na <strong>${orderLabel}</strong>`;
+
+  const nextStepText =
+    orderType === 'direct'
+      ? 'Zaplaťte balík kartou online a potvrďte tak rezerváciu. Na zaplatenie máte 3 dni od schválenia žiadosti, potom sa žiadosť automaticky zruší.'
+      : 'Pozrite si ponuku. Zaplatením kartou online ju prijmete a potvrdíte rezerváciu. Na zaplatenie máte 3 dni od doručenia tejto ponuky, potom sa žiadosť automaticky zruší.';
+
   const emailBody = `
     <div style="font-family: Arial, sans-serif; max-width: 600px; margin: 0 auto; border: 1px solid #e0e0e0; border-radius: 8px; overflow: hidden; background-color: #ffffff;">
 
@@ -1542,7 +1522,7 @@ const sendOrderAcceptedEmail = async ({
           style="max-width: 150px; height: auto; display: block; margin: 0 auto 12px;"
         />
         <h1 style="color: #ffffff; margin: 0; font-size: 22px;">
-          Máte novú cenovú ponuku
+          ${subject}
         </h1>
       </div>
 
@@ -1551,7 +1531,7 @@ const sendOrderAcceptedEmail = async ({
         <p>Dobrý deň, <strong>${clientName}</strong>,</p>
 
         <p>
-          tvorca <strong>${serviceProviderName}</strong> pre vás pripravil cenovú ponuku na <strong>${orderLabel}</strong>.
+          tvorca <strong>${serviceProviderName}</strong> ${actionText}.
         </p>
 
         <div style="
@@ -1563,7 +1543,7 @@ const sendOrderAcceptedEmail = async ({
           font-size: 14px;
           color: #555;
         ">
-          <strong>Ďalší krok: </strong> Pozrite si ponuku. Zaplatením kartou online ju prijmete a potvrdíte rezerváciu. Na zaplatenie máte 3 dni od doručenia tejto ponuky, potom sa žiadosť automaticky zruší.
+          <strong>Ďalší krok: </strong> ${nextStepText}
         </div>
 
         <div style="text-align: center; margin: 28px 0;">
@@ -1577,7 +1557,7 @@ const sendOrderAcceptedEmail = async ({
             font-size: 14px;
             font-weight: bold;
           ">
-            Pozrieť ponuku
+            ${orderType === 'direct' ? 'Dokončiť platbu' : 'Pozrieť ponuku'}
           </a>
         </div>
 
@@ -1590,7 +1570,7 @@ const sendOrderAcceptedEmail = async ({
     </div>
   `;
 
-  await sendEmail(sentTo, `Váš balík je pripravený na zaplatenie`, emailBody);
+  await sendEmail(sentTo, subject, emailBody);
 };
 
 const sendPaymentSuccessEmail = async ({
@@ -3257,28 +3237,39 @@ const sendOrderAutoCancelledEmail = async ({
   recipientRole,
   orderId,
   title,
+  kind = 'event',
 }: {
   sentTo: string;
   receiverName: string;
   recipientRole: AutoOrderRecipientRole;
   orderId: string;
   title?: string;
+  kind?: 'event' | 'gear';
 }): Promise<void> => {
   const label = title ? `<strong>„${title}“</strong> ` : '';
   const isClient = recipientRole === 'client';
+  // event (package/custom): 72 hours after acceptance; gear (marketplace): 7 days after the order
+  const deadline = kind === 'gear' ? '7 dní' : '72 hodín';
+
+  const buttonUrl =
+    kind === 'gear'
+      ? isClient
+        ? `${clientUrl}/dashboard/my-account/gear-order?tab=cancelled`
+        : `${clientUrl}/dashboard/professional/gear-order?tab=cancelled`
+      : isClient
+        ? `${clientUrl}/dashboard/my-account/orders?tab=cancelled`
+        : `${clientUrl}/dashboard/professional/event-orders?tab=cancelled`;
 
   const emailBody = autoOrderEmailLayout(
     'Objednávka bola automaticky zrušená',
     receiverName,
     [
       isClient
-        ? `Vaša objednávka ${label}(číslo objednávky: <strong>${orderId}</strong>) bola automaticky zrušená, pretože platba nebola prijatá do 72 hodín.`
-        : `Objednávka ${label}(číslo objednávky: <strong>${orderId}</strong>) bola automaticky zrušená, pretože klient neuhradil platbu do 72 hodín.`,
+        ? `Vaša objednávka ${label}(číslo objednávky: <strong>${orderId}</strong>) bola automaticky zrušená, pretože platba nebola prijatá do ${deadline}.`
+        : `Objednávka ${label}(číslo objednávky: <strong>${orderId}</strong>) bola automaticky zrušená, pretože klient neuhradil platbu do ${deadline}.`,
     ],
-    'Dôvod zrušenia: platba nebola prijatá do 72 hodín.',
-    isClient
-      ? `${clientUrl}/dashboard/my-account/orders`
-      : `${clientUrl}/dashboard/professional/event-orders`,
+    `Dôvod zrušenia: platba nebola prijatá do ${deadline}.`,
+    buttonUrl,
   );
 
   await sendEmail(sentTo, `Objednávka ${orderId} bola automaticky zrušená`, emailBody);

@@ -305,30 +305,65 @@ export const runAutoDeliveryReminderJob = (now?: Date, deps?: AutoJobDeps) =>
   guarded('DeliveryReminder', () => processAutoDeliveryReminders(now, deps));
 
 // ─── Gear: auto-cancel unpaid pending orders after 7 days ────────────────────
-const runGearAutoCancelJob = async () => {
-  const cutoff = new Date();
-  cutoff.setDate(cutoff.getDate() - 7);
+// A gear order stays `pending` until its Stripe payment is confirmed (then it becomes `inProgress`).
+// Both the client and the seller are notified (in-app + email), like the event auto-cancel.
+export const GEAR_AUTO_CANCEL_HOURS = 7 * 24;
 
-  const orders = await GearOrder.find({
+export const processGearAutoCancelUnpaid = async (
+  now: Date = new Date(),
+  deps: AutoJobDeps = defaultDeps,
+): Promise<number> => {
+  const cutoff = cutoffFor(now, GEAR_AUTO_CANCEL_HOURS);
+
+  const eligible = {
+    isDeleted: false,
     orderStatus: 'pending',
     createdAt: { $lte: cutoff },
-    isDeleted: false,
-  });
+  };
 
-  if (!orders.length) return;
+  const candidates = await GearOrder.find(eligible).select('_id').lean();
+  const reason = 'Auto-cancelled after 7 days — payment not received';
+  let cancelled = 0;
 
-  const now = new Date();
+  for (const { _id } of candidates) {
+    try {
+      // Atomic claim: a payment confirmed in between (status → inProgress) is never overwritten
+      const order = await GearOrder.findOneAndUpdate(
+        { _id, ...eligible },
+        {
+          $set: {
+            orderStatus: 'cancelled',
+            cancelReason: reason,
+            'statusTimestamps.cancelledAt': now,
+          },
+        },
+        { new: true },
+      ).populate('gearMarketplaceId', 'name');
 
-  await Promise.all(
-    orders.map((order) => {
-      order.orderStatus = 'cancelled';
-      order.statusTimestamps.cancelledAt = now;
-      return order.save();
-    }),
-  );
+      if (!order) continue;
+      cancelled++;
 
-  logger.info(`[GearAutoCancel] Cancelled ${orders.length} unpaid gear order(s) (7-day auto-cancel)`);
+      await deps
+        .notifyAutoCancelled({
+          kind: 'gear',
+          clientId: order.clientId,
+          professionalId: order.sellerId,
+          orderId: order.orderId,
+          title: (order.gearMarketplaceId as any)?.name,
+        })
+        .catch((err) => logger.error(`[GearAutoCancel] Notification failed for ${order.orderId}`, err));
+    } catch (err) {
+      logger.error(`[GearAutoCancel] Failed to cancel gear order ${_id}`, err);
+    }
+  }
+
+  if (cancelled) logger.info(`[GearAutoCancel] Cancelled ${cancelled} unpaid gear order(s) (7-day auto-cancel)`);
+  return cancelled;
 };
+
+// Guarded entry point used by the cron schedule
+export const runGearAutoCancelJob = (now?: Date, deps?: AutoJobDeps) =>
+  guarded('GearAutoCancel', () => processGearAutoCancelUnpaid(now, deps));
 
 // ─── Workshop: auto-complete finished workshops and send post-workshop final invoices ──
 // "Finished" is decided in Slovak time (see utils/workshopTime.ts), never in the server's timezone.

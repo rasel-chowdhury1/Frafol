@@ -1970,28 +1970,34 @@ export const sentNotificationForOrderAutoCancelled = async ({
   professionalId,
   orderId,
   title,
+  kind = 'event',
   emit,
 }: {
   clientId: mongoose.Types.ObjectId;
   professionalId: mongoose.Types.ObjectId;
   orderId: string;
   title?: string;
+  kind?: 'event' | 'gear'; // event: 72h after acceptance, gear: 7 days after the order
   emit?: typeof emitNotification; // injectable for tests
 }) => {
   const name = title ? ` „${title}“` : '';
+  const deadline = kind === 'gear' ? '7 dní' : '72 hodín';
 
   await notifyBothParties({
     emit,
     clientId,
     professionalId,
-    type: 'OrderCancelled',
-    clientText: `Vaša objednávka${name} (${orderId}) bola automaticky zrušená, pretože platba nebola prijatá do 72 hodín.`,
-    professionalText: `Objednávka${name} (${orderId}) bola automaticky zrušená, pretože klient neuhradil platbu do 72 hodín.`,
+    type: kind === 'gear' ? 'GearOrderCancelled' : 'OrderCancelled',
+    clientText: `Vaša objednávka${name} (${orderId}) bola automaticky zrušená, pretože platba nebola prijatá do ${deadline}.`,
+    professionalText: `Objednávka${name} (${orderId}) bola automaticky zrušená, pretože klient neuhradil platbu do ${deadline}.`,
     sendClientEmail: ({ email, name: receiverName }) =>
-      sendOrderAutoCancelledEmail({ sentTo: email, receiverName, recipientRole: 'client', orderId, title }),
+      sendOrderAutoCancelledEmail({ sentTo: email, receiverName, recipientRole: 'client', orderId, title, kind }),
     sendProfessionalEmail: ({ email, name: receiverName }) =>
-      sendOrderAutoCancelledEmail({ sentTo: email, receiverName, recipientRole: 'professional', orderId, title }),
+      sendOrderAutoCancelledEmail({ sentTo: email, receiverName, recipientRole: 'professional', orderId, title, kind }),
   });
+
+
+  
 };
 
 // Reminder to the CLIENT, 48 hours before the order is delivered automatically.

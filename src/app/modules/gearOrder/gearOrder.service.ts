@@ -726,7 +726,7 @@ const getMyGearOrders = async (
 
     if (!tab) {
     // Default when tab is not provided
-    baseQuery.orderStatus = { $in: ["inProgress", "deliveryRequest", "delivered", "cancelled "] };
+    baseQuery.orderStatus = { $in: ["inProgress", "deliveryRequest", "delivered", "cancelled"] };
     break;
   }
       switch (tab) {

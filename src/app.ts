@@ -15,9 +15,17 @@ import notFound from './app/middleware/notfound';
 import globalErrorHandler from './app/middleware/globalErrorhandler';
 import serverHomePage from './app/helpers/serverHomePage';
 import { logErrorHandler, logHttpRequests } from './app/utils/logger';
+import { stripeConnectController } from './app/modules/stripeConnect/stripeConnect.controller';
 
 const app: Application = express();
 
+/* ---------- Raw-body webhooks (must stay BEFORE express.json()) ---------- */
+// Stripe signs the exact request bytes; a parsed JSON body fails signature verification.
+app.post(
+  '/api/v1/stripe-connect/webhook',
+  express.raw({ type: 'application/json' }),
+  stripeConnectController.handleWebhook,
+);
 
 /* ---------- Core middlewares ---------- */
 app.use(express.static('public'));

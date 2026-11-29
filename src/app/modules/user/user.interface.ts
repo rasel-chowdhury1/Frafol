@@ -1,6 +1,7 @@
 import { Date, Model, ObjectId, Schema } from 'mongoose';
 import { ICategory } from '../category/category.interface';
 import { ITown } from '../town/town.interface';
+import { TStripeAccountStatus } from './user.constants';
 
 
 
@@ -59,7 +60,14 @@ export interface TUserCreate {
   deleteApprovedBy?: ObjectId | null;
   deleteRequestReason?: string;
   deleteRejectReason?: string;
-  
+
+  // Stripe Connect (Express) payout account
+  stripeAccountId?: string | null;
+  stripeAccountStatus?: TStripeAccountStatus;
+  stripeDetailsSubmitted?: boolean;
+  stripePayoutsEnabled?: boolean;
+  stripeTransfersEnabled?: boolean;
+
   ramcuvaAgree: boolean
 }
 

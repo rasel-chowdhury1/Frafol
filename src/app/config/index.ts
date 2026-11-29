@@ -14,6 +14,17 @@ const stripe = {
   stripe_api_secret: process.env.STRIPE_API_SECRET,
 };
 
+// Stripe Connect (Express) creator onboarding. The Stripe client itself (STRIPE_SECRET_KEY)
+// is created once in modules/payment/payment.utils.ts and reused.
+const stripe_connect = {
+  webhook_secret: process.env.STRIPE_CONNECT_WEBHOOK_SECRET,
+  // where Stripe sends the creator when an onboarding link expired / was reused;
+  // falls back to this backend's GET /api/v1/stripe-connect/refresh
+  refresh_url: process.env.STRIPE_CONNECT_REFRESH_URL,
+  // frontend page Stripe sends the creator to after leaving onboarding
+  return_url: process.env.STRIPE_CONNECT_RETURN_URL,
+};
+
 const smtp = {
   host: process.env.NODEMAILER_HOST,
   port: process.env.NODEMAILER_PORT,
@@ -56,5 +67,6 @@ export default {
   stripe_key: process.env.STRIPE_API_KEY,
   aws,
   stripe,
+  stripe_connect,
   smtp
 };

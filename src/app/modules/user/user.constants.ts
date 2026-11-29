@@ -36,6 +36,21 @@ export const ADMIN_ROUTE_OPTIONS = [
 
 export type AdminRouteOption = typeof ADMIN_ROUTE_OPTIONS[number];
 
+// Stripe Connect (Express) payout account state, kept on the User document
+export const STRIPE_ACCOUNT_STATUS = {
+  NOT_CONNECTED: 'not_connected',
+  PENDING: 'pending',
+  RESTRICTED: 'restricted',
+  ACTIVE: 'active',
+} as const;
+
+export type TStripeAccountStatus =
+  (typeof STRIPE_ACCOUNT_STATUS)[keyof typeof STRIPE_ACCOUNT_STATUS];
+
+// Stripe fields are `select: false` on the schema; add this to a query to read them
+export const STRIPE_CONNECT_USER_FIELDS =
+  '+stripeAccountId +stripeAccountStatus +stripeDetailsSubmitted +stripePayoutsEnabled +stripeTransfersEnabled';
+
 export const gender = ['Male', 'Female', 'Others'] as const;
 export const Role = Object.values(USER_ROLE);
 
